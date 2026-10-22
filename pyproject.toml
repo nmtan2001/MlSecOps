@@ -21,6 +21,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "coverage==7.13.5",
+    "dvc==3.67.1",
     "flake8==7.4.1",
     "httpx==0.28.1",
     "pytest==9.0.2",
@@ -41,6 +42,8 @@ show_missing = true
 
 [tool.pyright]
 include = ["src"]
+venvPath = "."
+venv = ".venv"
 typeCheckingMode = "strict"
 reportMissingTypeStubs = false
 reportUnknownMemberType = false
