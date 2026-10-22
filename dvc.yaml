@@ -1,0 +1,13 @@
+stages:
+  prepare:
+    cmd: >-
+      PYTHONPATH=src python3 -m happiness_ml.data
+      --input data/raw/world_happiness_report_2005_2021.csv
+      --output-dir data/processed
+    deps:
+      - data/raw/world_happiness_report_2005_2021.csv
+      - src/happiness_ml/data.py
+    outs:
+      - data/processed/train.csv
+      - data/processed/validation.csv
+      - data/processed/test.csv
