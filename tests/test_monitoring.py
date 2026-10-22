@@ -184,5 +184,5 @@ def test_load_champion_model_uses_registry_alias(monkeypatch: pytest.MonkeyPatch
         "tracking_uri": "http://mlflow:5000",
         "client_uri": "http://mlflow:5000",
         "alias": ("registered-happiness-model", "champion"),
-        "model_uri": "models:/registered-happiness-model@champion",
+        "model_uri": "models:/registered-happiness-model/7",
     }
