@@ -13,6 +13,7 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error
+from sklearn.model_selection import GridSearchCV
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.svm import SVR
@@ -59,6 +60,52 @@ def build_pipeline(name: ModelName) -> Pipeline:
 def features_and_target(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
     """Select explicit columns to exclude the label from feature fitting."""
     return data.loc[:, FEATURE_COLUMNS], data[TARGET_COLUMN]
+
+
+def forward_year_splits(training: pd.DataFrame) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Use expanding training windows and complete later years for CV."""
+    years = sorted(int(year) for year in training[YEAR_COLUMN].unique())
+    if len(years) < 6:
+        raise ValueError("At least six distinct training years are needed for temporal CV")
+    splits = []
+    for year in years[-5::2]:
+        train_rows = np.flatnonzero(training[YEAR_COLUMN].to_numpy() < year)
+        validation_rows = np.flatnonzero(training[YEAR_COLUMN].to_numpy() == year)
+        splits.append((train_rows, validation_rows))
+    return splits
+
+
+def _tuned_support_vector(
+    training: pd.DataFrame, features: pd.DataFrame, target: pd.Series,
+) -> tuple[Pipeline, float, tuple[dict[str, float | str], ...]]:
+    search = GridSearchCV(
+        build_pipeline("support_vector"), SVR_SEARCH_SPACE, scoring="neg_mean_absolute_error",
+        cv=forward_year_splits(training), n_jobs=2, refit=True, error_score="raise",
+    )
+    search.fit(features, target)
+    if search.best_estimator_ is None:
+        raise ValueError("SVR search did not produce a fitted model")
+    trials = tuple(
+        {
+            **{key.removeprefix("model__"): str(value) for key, value in params.items()},
+            "cv_mae": float(-score),
+        }
+        for params, score in zip(search.cv_results_["params"], search.cv_results_["mean_test_score"], strict=True)
+    )
+    return search.best_estimator_, float(-search.best_score_), trials
+
+
+def _model_parameters(pipeline: Pipeline, name: ModelName) -> dict[str, float | str | int]:
+    model = pipeline.named_steps["model"]
+    keys = {
+        "dummy": ("strategy",),
+        "ridge": ("alpha",),
+        "support_vector": ("C", "epsilon", "gamma", "kernel"),
+        "support_vector_tuned": ("C", "epsilon", "gamma", "kernel"),
+        "random_forest": ("n_estimators", "min_samples_leaf", "random_state"),
+    }[name]
+    values = model.get_params(deep=False)
+    return {key: values[key] for key in keys}
 
 
 def train_candidates(splits: DataSplits, names: Sequence[ModelName] = MODEL_NAMES) -> list[ModelResult]:
