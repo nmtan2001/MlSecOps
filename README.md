@@ -96,9 +96,13 @@ uv run --locked uvicorn happiness_ml.api:app --host 127.0.0.1 --port 8000
 Swagger UI is served at `http://127.0.0.1:8000/docs`. `GET /health` reports API status.
 `POST /train` accepts `{}` or `{"dataset":"world_happiness_report_2005_2021"}` and returns
 candidate metrics and promotion status. `POST /predict` accepts `country_name`, `year`, and
-the nine socio-economic and wellbeing indicators in snake_case; indicator values may be null
-and are imputed by the fitted model pipeline. The response includes the request ID, predicted
-Life Ladder, model name and Champion version.
+the nine socio-economic and wellbeing indicators in snake_case. At least five indicators must
+be provided; missing indicators are imputed from training data. Share-like indicators must
+fall within 0–1, life expectancy within 0–120, and log GDP per capita must be nonnegative.
+Requests with only country and year are rejected because imputation would dominate the result.
+The response includes the request ID, predicted Life Ladder, model name and exact Champion
+version, and a warning when extrapolating beyond the last observed year (2021). Inference
+loads the resolved registry version to avoid discrepancies if the Champion alias changes.
 
 For example:
 
