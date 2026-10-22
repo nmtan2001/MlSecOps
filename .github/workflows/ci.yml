@@ -26,8 +26,10 @@ jobs:
           git diff --exit-code -- requirements-runtime.txt
       - name: Run tests and enforce coverage
         run: uv run --locked pytest -q
+      - name: Reproduce the DVC data pipeline
+        run: uv run --locked dvc repro
       - name: Check PEP 8
-        run: uv run --locked flake8 src tests
+        run: uv run --locked flake8 src tests apps
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
