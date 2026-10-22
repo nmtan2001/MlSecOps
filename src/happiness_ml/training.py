@@ -89,8 +89,10 @@ def run_training(
             })
             mlflow.log_metrics({
                 "train_mae": result.train_mae,
+                "train_rmse": result.train_rmse,
                 "validation_mae": result.validation_mae,
                 "validation_rmse": result.validation_rmse,
+                "validation_train_mae_gap": result.validation_mae - result.train_mae,
             })
             mlflow.log_dict({
                 "target": TARGET_COLUMN,
