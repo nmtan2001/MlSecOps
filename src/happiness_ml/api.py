@@ -15,7 +15,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from happiness_ml.data import API_FEATURE_MAPPING, FEATURE_COLUMNS
 from happiness_ml.event_store import save_event
@@ -74,6 +74,16 @@ class PredictionRequest(BaseModel):
         if not normalized:
             raise ValueError("country_name must not be blank")
         return normalized
+
+    @model_validator(mode="after")
+    def require_indicators(self) -> PredictionRequest:
+        available = sum(
+            getattr(self, name) is not None
+            for name in API_FEATURE_MAPPING if name not in ("country_name", "year")
+        )
+        if available < 5:
+            raise ValueError("At least 5 of the 9 indicators are required for a meaningful prediction")
+        return self
 
     def to_features(self) -> pd.DataFrame:
         values = self.model_dump()
