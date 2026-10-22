@@ -117,6 +117,7 @@ def test_first_training_registers_champion(fake_mlflow: dict[str, Any], mocked_t
     assert fake_mlflow["uri"] == "sqlite:///test.db"
     assert fake_mlflow["experiment"] == "test"
     assert len(fake_mlflow["models"]) == 2
+    assert all(model["skops_trusted_types"] == ["numpy.dtype"] for model in fake_mlflow["models"])
     assert len(fake_mlflow["metrics"]) == 2
     assert len(fake_mlflow["parameters"]) == 2
     assert len(fake_mlflow["registered"]) == 1
@@ -127,6 +128,7 @@ def test_first_training_registers_champion(fake_mlflow: dict[str, Any], mocked_t
     assert files.count("evaluation/validation_predictions.json") == 2
     assert "decisions/promotion.json" in files
     assert fake_mlflow["models"][0]["input_example"].shape[0] == 1
+    assert fake_mlflow["models"][0]["input_example"]["Year"].dtype == np.dtype("float64")
 
 
 def test_existing_better_champion_is_preserved(fake_mlflow: dict[str, Any], mocked_training: Path) -> None:
