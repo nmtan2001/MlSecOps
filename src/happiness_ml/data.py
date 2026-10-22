@@ -27,6 +27,19 @@ NUMERIC_FEATURES = (
 )
 FEATURE_COLUMNS = (COUNTRY_COLUMN, YEAR_COLUMN, *NUMERIC_FEATURES)
 DATA_COLUMNS = (COUNTRY_COLUMN, YEAR_COLUMN, TARGET_COLUMN, *NUMERIC_FEATURES)
+API_FEATURE_MAPPING = {
+    "country_name": COUNTRY_COLUMN,
+    "year": YEAR_COLUMN,
+    "log_gdp_per_capita": NUMERIC_FEATURES[0],
+    "social_support": NUMERIC_FEATURES[1],
+    "healthy_life_expectancy_at_birth": NUMERIC_FEATURES[2],
+    "freedom_to_make_life_choices": NUMERIC_FEATURES[3],
+    "generosity": NUMERIC_FEATURES[4],
+    "perceptions_of_corruption": NUMERIC_FEATURES[5],
+    "positive_affect": NUMERIC_FEATURES[6],
+    "negative_affect": NUMERIC_FEATURES[7],
+    "confidence_in_national_government": NUMERIC_FEATURES[8],
+}
 TRAIN_END_YEAR = 2017
 VALIDATION_END_YEAR = 2019
 

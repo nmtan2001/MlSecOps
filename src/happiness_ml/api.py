@@ -17,7 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from happiness_ml.data import COUNTRY_COLUMN, NUMERIC_FEATURES, YEAR_COLUMN
+from happiness_ml.data import API_FEATURE_MAPPING, FEATURE_COLUMNS
 from happiness_ml.event_store import save_event
 from happiness_ml.training import DEFAULT_EXPERIMENT, REGISTERED_MODEL, run_training
 
@@ -77,19 +77,8 @@ class PredictionRequest(BaseModel):
 
     def to_features(self) -> pd.DataFrame:
         values = self.model_dump()
-        return pd.DataFrame([{
-            COUNTRY_COLUMN: values["country_name"],
-            YEAR_COLUMN: values["year"],
-            "Log GDP per capita": values["log_gdp_per_capita"],
-            "Social support": values["social_support"],
-            "Healthy life expectancy at birth": values["healthy_life_expectancy_at_birth"],
-            "Freedom to make life choices": values["freedom_to_make_life_choices"],
-            "Generosity": values["generosity"],
-            "Perceptions of corruption": values["perceptions_of_corruption"],
-            "Positive affect": values["positive_affect"],
-            "Negative affect": values["negative_affect"],
-            "Confidence in national government": values["confidence_in_national_government"],
-        }], columns=[COUNTRY_COLUMN, YEAR_COLUMN, *NUMERIC_FEATURES])
+        row = {dataset_name: values[api_name] for api_name, dataset_name in API_FEATURE_MAPPING.items()}
+        return pd.DataFrame([row], columns=FEATURE_COLUMNS)
 
 
 class PredictionResponse(BaseModel):

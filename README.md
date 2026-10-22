@@ -7,14 +7,14 @@ The target is `Life Ladder` (0–10). The original dataset has 2,089 country-yea
 
 ## Phase 1: Data preparation
 
-Requirements: Python 3.10 or later and the dependencies in `requirements.txt`.
+Requirements: Python 3.10 or later and uv. Install the exact locked development and runtime
+dependencies with `uv sync --locked --all-groups`.
 
 ```bash
-python3 -m pip install -r requirements.txt
-PYTHONPATH=src python3 -m happiness_ml.data \
+uv run --locked python3 -m happiness_ml.data \
   --input data/raw/world_happiness_report_2005_2021.csv \
   --output-dir data/processed
-pytest -q
+uv run --locked pytest -q
 ```
 
 The pipeline validates all columns, converts numeric fields, removes accidental country-name
@@ -42,10 +42,10 @@ validation MAE (and validation RMSE to break ties), keeping the test split untou
 Once the pinned dependencies, including MLflow 3.16.1, are installed, run:
 
 ```bash
-PYTHONPATH=src python3 -m happiness_ml.training \
+uv run --locked python3 -m happiness_ml.training \
   --input data/raw/world_happiness_report_2005_2021.csv \
   --tracking-uri sqlite:///mlflow.db
-mlflow ui --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5000
+uv run --locked mlflow ui --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5000
 ```
 
 Open `http://127.0.0.1:5000` to inspect the `world-happiness-regression` experiment and
@@ -65,9 +65,8 @@ remains unchanged. This is a validation gate, not a guarantee of future producti
 Start the API after MLflow is available and a Champion model has been registered:
 
 ```bash
-PYTHONPATH=src \
 MLFLOW_TRACKING_URI=http://127.0.0.1:5000 \
-uvicorn happiness_ml.api:app --host 127.0.0.1 --port 8000
+uv run --locked uvicorn happiness_ml.api:app --host 127.0.0.1 --port 8000
 ```
 
 Swagger UI is served at `http://127.0.0.1:8000/docs`. `GET /health` reports API status.
@@ -91,7 +90,7 @@ curl -X POST http://127.0.0.1:8000/predict \
 
 The API writes each request and response as separate MLflow artifacts and stores request
 features, predictions, model version and status in `data/api_events.sqlite`. The SQLite event
-store is the durable local input for the planned Evidently drift report. Configure
+store is the durable input for the Evidently drift report. Configure
 `HAPPINESS_DATA_PATH` and `API_EVENT_DATABASE` to change their file locations.
 
 `dvc.yaml` defines the reproducible `prepare` stage. Once the DVC CLI is available, initialize
@@ -101,10 +100,13 @@ currently kept in Git to make this initial phase reproducible.
 
 ## Quality checks
 
-`pytest -q` runs preprocessing, model selection, API and event-store tests,
+`uv run --locked pytest -q` runs preprocessing, model selection, API, monitoring and event-store tests,
 with coverage measured over both `src/` and `tests/`. The configured minimum is 95%, including
-branch coverage. `pyproject.toml` also defines the requested Pyright strict settings. Flake8
-uses a 120-character line limit once the lint tool is installed.
+branch coverage. `uv run --locked flake8 src tests` checks PEP 8 with a 120-character line limit; `pyright src`
+uses the requested strict settings. GitHub Actions runs these checks and builds the Docker image.
+
+The Docker runtime dependency file is exported from `uv.lock`. After changing dependencies, run
+`uv lock` and regenerate it with `uv export --frozen --no-dev --no-emit-project --no-annotate --no-hashes --output-file requirements-runtime.txt`.
 
 Enable the repository's local pre-commit test and coverage hook with:
 
@@ -112,11 +114,36 @@ Enable the repository's local pre-commit test and coverage hook with:
 git config core.hooksPath .githooks
 ```
 
-The GitHub Actions workflow runs the same tests on pushes and pull requests. Additional lint,
-typing and Docker image-build checks will be added with the infrastructure components.
+The GitHub Actions workflow runs tests, coverage, lint, typing and a Docker image build on
+pushes and pull requests.
 
-## Remaining phases
+## Docker Compose
 
-Docker Compose, CI lint/typing and image builds, Evidently, Streamlit and optional Airflow
-remain planned. MLflow integration and REST endpoint logic have unit tests, but have not yet
-been exercised against a running MLflow server in this environment.
+With Docker Engine and Compose available, the MLflow, API and drift-dashboard stack starts with:
+
+```bash
+docker compose up --build
+```
+
+Compose starts MLflow, trains and registers the initial Champion, then starts the REST API and
+Streamlit dashboard. Persistent named volumes retain MLflow's SQLite database/artifacts and
+API request events across restarts. Open MLflow at `http://127.0.0.1:5000`, Swagger at
+`http://127.0.0.1:8000/docs`, API health at `http://127.0.0.1:8000/health`, and the dashboard
+at `http://127.0.0.1:8501`. Send at least five successful `/predict` requests to the active
+Champion to populate the Evidently report. It compares validation-period features and Champion
+predictions with matching production requests and predictions; events from older model
+versions are excluded after promotion. `docker compose down` stops services without removing
+stored data; `docker compose down --volumes` removes it.
+
+The Docker image installs the fully pinned runtime dependencies from `requirements-runtime.txt` and runs as a
+non-root user. The training service exits after recording candidate metrics and registering
+or retaining the Champion. The API starts only after training succeeds.
+
+Airflow, a configured DVC remote, system screenshots and a full Docker end-to-end test remain
+planned.
+
+## AI assistance
+
+OpenAI Codex assisted with implementation, tests, Docker configuration and documentation.
+Generated changes were reviewed and covered by local tests; GitHub Actions is configured to run
+the tests, coverage, lint, typing and Docker build checks.
