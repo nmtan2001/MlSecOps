@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Literal, Sequence
+from typing import Literal, Sequence, cast
 
 import numpy as np
 import pandas as pd
+from numpy.typing import NDArray
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyRegressor
 from sklearn.ensemble import RandomForestRegressor
@@ -70,10 +71,10 @@ def build_pipeline(name: ModelName) -> Pipeline:
 
 def features_and_target(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
     """Select explicit columns to exclude the label from feature fitting."""
-    return data.loc[:, FEATURE_COLUMNS], data[TARGET_COLUMN]
+    return data.loc[:, FEATURE_COLUMNS], cast(pd.Series, data[TARGET_COLUMN])
 
 
-def forward_year_splits(training: pd.DataFrame) -> list[tuple[np.ndarray, np.ndarray]]:
+def forward_year_splits(training: pd.DataFrame) -> list[tuple[NDArray[np.intp], NDArray[np.intp]]]:
     """Use expanding training windows and complete later years for CV."""
     years = sorted(int(year) for year in training[YEAR_COLUMN].unique())
     if len(years) < 6:
@@ -91,8 +92,10 @@ def _tuned_support_vector(
 ) -> tuple[Pipeline, float, tuple[dict[str, float | str], ...]]:
     search = GridSearchCV(
         build_pipeline("support_vector"), SVR_SEARCH_SPACE, scoring="neg_mean_absolute_error",
-        cv=forward_year_splits(training), n_jobs=2, refit=True, error_score="raise",
+        cv=forward_year_splits(training), n_jobs=2, refit=True,
     )
+    # sklearn 1.7 infers error_score as float although its API also accepts "raise".
+    search.set_params(error_score="raise")
     search.fit(features, target)
     if search.best_estimator_ is None:
         raise ValueError("SVR search did not produce a fitted model")

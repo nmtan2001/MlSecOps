@@ -7,7 +7,7 @@ import math
 import os
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 from uuid import uuid4
 
 import numpy as np
@@ -16,6 +16,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from sklearn.pipeline import Pipeline
 
 from happiness_ml.data import API_FEATURE_MAPPING, FEATURE_COLUMNS
 from happiness_ml.event_store import save_event
@@ -88,7 +89,7 @@ class PredictionRequest(BaseModel):
     def to_features(self) -> pd.DataFrame:
         values = self.model_dump()
         row = {dataset_name: values[api_name] for api_name, dataset_name in API_FEATURE_MAPPING.items()}
-        return pd.DataFrame([row], columns=FEATURE_COLUMNS)
+        return pd.DataFrame([row], columns=pd.Index(FEATURE_COLUMNS))
 
 
 class PredictionResponse(BaseModel):
@@ -233,7 +234,7 @@ class MLOpsService:
         run_id: str | None = None
         try:
             run_id = self._start_event(request_id, endpoint, requested_at, payload)
-            import mlflow
+            import mlflow.sklearn as mlflow_sklearn
             from mlflow.exceptions import MlflowException
             from mlflow.tracking import MlflowClient
 
@@ -245,7 +246,7 @@ class MLOpsService:
                     raise ModelUnavailableError("Champion model is not registered") from error
                 raise
             # Pin inference to the resolved version if a retrain changes the alias.
-            model = mlflow.sklearn.load_model(f"models:/{self.settings.model_name}/{version.version}")
+            model = cast(Pipeline, mlflow_sklearn.load_model(f"models:/{self.settings.model_name}/{version.version}"))
             predictions = np.asarray(model.predict(request.to_features()), dtype=float).reshape(-1)
             if predictions.size != 1 or not np.isfinite(predictions[0]):
                 raise ValueError("Champion model returned an invalid prediction")

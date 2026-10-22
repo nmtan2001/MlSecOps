@@ -6,7 +6,7 @@ import math
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol, Sequence
+from typing import Any, Protocol, Sequence, cast
 
 import numpy as np
 import pandas as pd
@@ -38,13 +38,13 @@ class DriftDatasets:
 def load_champion_model(tracking_uri: str, registry_name: str) -> tuple[str, Predictor]:
     """Load the registered Champion and return its version with the model."""
     import mlflow
-    import mlflow.sklearn
+    import mlflow.sklearn as mlflow_sklearn
     from mlflow.tracking import MlflowClient
 
     mlflow.set_tracking_uri(tracking_uri)
     client = MlflowClient(tracking_uri=tracking_uri)
     version = client.get_model_version_by_alias(registry_name, CHAMPION_ALIAS)
-    model = mlflow.sklearn.load_model(f"models:/{registry_name}/{version.version}")
+    model = cast(Predictor, mlflow_sklearn.load_model(f"models:/{registry_name}/{version.version}"))
     return str(version.version), model
 
 
@@ -64,7 +64,7 @@ def prepare_drift_datasets(
     reference = reference_features.copy()
     reference[PREDICTION_COLUMN] = reference_predictions
     current_rows = _current_rows(events, model_version)
-    current = pd.DataFrame(current_rows, columns=[*FEATURE_COLUMNS, PREDICTION_COLUMN])
+    current = pd.DataFrame(current_rows, columns=pd.Index([*FEATURE_COLUMNS, PREDICTION_COLUMN]))
     return DriftDatasets(reference=reference, current=current, model_version=model_version)
 
 

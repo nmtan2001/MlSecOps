@@ -10,10 +10,11 @@ import os
 from dataclasses import dataclass
 from importlib.metadata import version as installed_version
 from pathlib import Path
-from typing import Sequence
+from typing import Sequence, cast
 
 import numpy as np
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error
+from sklearn.pipeline import Pipeline
 
 from happiness_ml.data import (
     FEATURE_COLUMNS, TARGET_COLUMN, TRAIN_END_YEAR, VALIDATION_END_YEAR, YEAR_COLUMN, load_dataset, split_by_year,
@@ -58,7 +59,7 @@ def run_training(
 ) -> TrainingSummary:
     """Log every candidate and register a winner only after validation checks."""
     import mlflow
-    import mlflow.sklearn
+    import mlflow.sklearn as mlflow_sklearn
     from mlflow.exceptions import MlflowException
     from mlflow.models import infer_signature
     from mlflow.tracking import MlflowClient
@@ -124,7 +125,7 @@ def run_training(
             integer_columns = example.select_dtypes(include=["integer"]).columns
             example = example.astype({column: "float64" for column in integer_columns})
             signature = infer_signature(example, result.pipeline.predict(example))
-            logged = mlflow.sklearn.log_model(
+            logged = mlflow_sklearn.log_model(
                 sk_model=result.pipeline,
                 name=f"model_{result.name}",
                 input_example=example,
@@ -147,7 +148,7 @@ def run_training(
 
     champion_mae: float | None = None
     if champion is not None:
-        previous_model = mlflow.sklearn.load_model(f"models:/{registry_name}/{champion.version}")
+        previous_model = cast(Pipeline, mlflow_sklearn.load_model(f"models:/{registry_name}/{champion.version}"))
         previous_prediction = previous_model.predict(validation_x)
         champion_mae = float(mean_absolute_error(validation_y, previous_prediction))
 
