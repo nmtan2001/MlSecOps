@@ -9,19 +9,18 @@ import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyRegressor
-from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.svm import SVR
 
 from happiness_ml.data import COUNTRY_COLUMN, FEATURE_COLUMNS, NUMERIC_FEATURES, TARGET_COLUMN, YEAR_COLUMN, DataSplits
 
 
-ModelName = Literal["dummy", "ridge", "random_forest", "hist_gradient_boosting"]
-MODEL_NAMES: tuple[ModelName, ...] = ("dummy", "ridge", "random_forest", "hist_gradient_boosting")
-RANDOM_STATE = 42
+ModelName = Literal["dummy", "ridge", "support_vector"]
+MODEL_NAMES: tuple[ModelName, ...] = ("dummy", "ridge", "support_vector")
 
 
 @dataclass(frozen=True)
@@ -47,10 +46,8 @@ def build_pipeline(name: ModelName) -> Pipeline:
         regressor = DummyRegressor(strategy="median")
     elif name == "ridge":
         regressor = Ridge(alpha=10.0)
-    elif name == "random_forest":
-        regressor = RandomForestRegressor(n_estimators=80, min_samples_leaf=2, random_state=RANDOM_STATE, n_jobs=1)
-    elif name == "hist_gradient_boosting":
-        regressor = HistGradientBoostingRegressor(max_iter=100, max_leaf_nodes=15, random_state=RANDOM_STATE)
+    elif name == "support_vector":
+        regressor = SVR(C=10.0, epsilon=0.1, kernel="rbf")
     else:
         raise ValueError(f"Unknown model: {name}")
     return Pipeline([("preprocess", preprocessor), ("model", regressor)])

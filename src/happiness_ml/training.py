@@ -104,13 +104,16 @@ def run_training(
                     )
                 ],
             }, "evaluation/validation_predictions.json")
-            example = train_x.head(5)
+            example = train_x.head(5).copy()
+            integer_columns = example.select_dtypes(include=["integer"]).columns
+            example = example.astype({column: "float64" for column in integer_columns})
             signature = infer_signature(example, result.pipeline.predict(example))
             logged = mlflow.sklearn.log_model(
                 sk_model=result.pipeline,
                 name=f"model_{result.name}",
                 input_example=example,
                 signature=signature,
+                skops_trusted_types=["numpy.dtype"],
             )
             model_uris[result.name] = logged.model_uri
             run_ids[result.name] = run.info.run_id

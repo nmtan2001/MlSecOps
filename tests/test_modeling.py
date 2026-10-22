@@ -19,6 +19,7 @@ def real_splits() -> DataSplits:
 
 
 def test_all_models_fit_and_predict(real_splits: DataSplits) -> None:
+    assert MODEL_NAMES == ("dummy", "ridge", "support_vector")
     results = train_candidates(real_splits)
     assert [result.name for result in results] == list(MODEL_NAMES)
     for result in results:
@@ -51,9 +52,9 @@ def test_learned_imputer_and_explicit_feature_selection(real_splits: DataSplits)
     assert np.isfinite(imputer.statistics_).all()
 
 
-def test_reproducible_random_forest(real_splits: DataSplits) -> None:
-    first = train_candidates(real_splits, ["random_forest"])[0]
-    second = train_candidates(real_splits, ["random_forest"])[0]
+def test_reproducible_support_vector_model(real_splits: DataSplits) -> None:
+    first = train_candidates(real_splits, ["support_vector"])[0]
+    second = train_candidates(real_splits, ["support_vector"])[0]
     x, _ = features_and_target(real_splits.validation)
     np.testing.assert_array_equal(first.pipeline.predict(x), second.pipeline.predict(x))
 
@@ -75,9 +76,9 @@ def test_selection_uses_validation_and_rmse_tiebreak() -> None:
     results = [
         ModelResult("dummy", model, 0.01, 0.3, 0.4),
         ModelResult("ridge", model, 0.9, 0.2, 0.4),
-        ModelResult("random_forest", model, 0.7, 0.2, 0.3),
+        ModelResult("support_vector", model, 0.7, 0.2, 0.3),
     ]
-    assert best_candidate(results).name == "random_forest"
+    assert best_candidate(results).name == "support_vector"
 
 
 def test_feature_data_preserves_input(real_splits: DataSplits) -> None:

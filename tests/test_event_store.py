@@ -1,6 +1,5 @@
 """Tests for durable request and prediction event persistence."""
 
-import json
 from pathlib import Path
 
 import pytest
