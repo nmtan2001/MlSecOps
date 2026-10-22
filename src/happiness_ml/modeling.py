@@ -21,8 +21,15 @@ from sklearn.svm import SVR
 from happiness_ml.data import COUNTRY_COLUMN, FEATURE_COLUMNS, NUMERIC_FEATURES, TARGET_COLUMN, YEAR_COLUMN, DataSplits
 
 
-ModelName = Literal["dummy", "ridge", "support_vector"]
-MODEL_NAMES: tuple[ModelName, ...] = ("dummy", "ridge", "support_vector")
+ModelName = Literal["dummy", "ridge", "support_vector", "support_vector_tuned", "random_forest"]
+MODEL_NAMES: tuple[ModelName, ...] = (
+    "dummy", "ridge", "support_vector", "support_vector_tuned", "random_forest",
+)
+SVR_SEARCH_SPACE: dict[str, list[float | str]] = {
+    "model__C": [0.5, 2.0, 10.0, 30.0],
+    "model__epsilon": [0.1, 0.2],
+    "model__gamma": ["scale", 0.01, 0.05],
+}
 
 
 @dataclass(frozen=True)
@@ -48,7 +55,7 @@ def build_pipeline(name: ModelName) -> Pipeline:
         regressor = DummyRegressor(strategy="median")
     elif name == "ridge":
         regressor = Ridge(alpha=10.0)
-    elif name == "support_vector":
+    elif name in ("support_vector", "support_vector_tuned"):
         regressor = SVR(C=10.0, epsilon=0.1, kernel="rbf")
     elif name == "random_forest":
         regressor = RandomForestRegressor(n_estimators=250, min_samples_leaf=3, random_state=42, n_jobs=2)
@@ -115,8 +122,13 @@ def train_candidates(splits: DataSplits, names: Sequence[ModelName] = MODEL_NAME
     validation_x, validation_y = features_and_target(splits.validation)
     results = []
     for name in names:
-        pipeline = build_pipeline(name)
-        pipeline.fit(train_x, train_y)
+        cv_mae: float | None = None
+        trials: tuple[dict[str, float | str], ...] = ()
+        if name == "support_vector_tuned":
+            pipeline, cv_mae, trials = _tuned_support_vector(splits.train, train_x, train_y)
+        else:
+            pipeline = build_pipeline(name)
+            pipeline.fit(train_x, train_y)
         train_predictions = np.asarray(pipeline.predict(train_x), dtype=float)
         predictions = np.asarray(pipeline.predict(validation_x), dtype=float)
         results.append(ModelResult(
