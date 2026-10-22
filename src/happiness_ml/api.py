@@ -57,15 +57,15 @@ class PredictionRequest(BaseModel):
 
     country_name: str = Field(min_length=1, max_length=120)
     year: int = Field(ge=2005)
-    log_gdp_per_capita: float | None = Field(default=None, allow_inf_nan=False)
-    social_support: float | None = Field(default=None, allow_inf_nan=False)
-    healthy_life_expectancy_at_birth: float | None = Field(default=None, allow_inf_nan=False)
-    freedom_to_make_life_choices: float | None = Field(default=None, allow_inf_nan=False)
+    log_gdp_per_capita: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    social_support: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
+    healthy_life_expectancy_at_birth: float | None = Field(default=None, ge=0, le=120, allow_inf_nan=False)
+    freedom_to_make_life_choices: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
     generosity: float | None = Field(default=None, allow_inf_nan=False)
-    perceptions_of_corruption: float | None = Field(default=None, allow_inf_nan=False)
-    positive_affect: float | None = Field(default=None, allow_inf_nan=False)
-    negative_affect: float | None = Field(default=None, allow_inf_nan=False)
-    confidence_in_national_government: float | None = Field(default=None, allow_inf_nan=False)
+    perceptions_of_corruption: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
+    positive_affect: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
+    negative_affect: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
+    confidence_in_national_government: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
 
     @field_validator("country_name")
     @classmethod
