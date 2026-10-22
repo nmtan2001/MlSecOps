@@ -32,6 +32,34 @@ missing-value imputation and categorical encoding must be fitted on the training
 the model pipeline, then applied unchanged to validation, test and prediction inputs.
 The test partition is reserved for final evaluation, not model promotion decisions.
 
+## Phase 2: Training and MLflow
+
+The scikit-learn pipelines fit numeric median imputation, scaling and country one-hot encoding
+on training observations only. Candidates are DummyRegressor, Ridge, Random Forest and
+HistGradientBoosting. All use a fixed random seed where relevant. Candidate selection uses
+validation MAE (and validation RMSE to break ties), keeping the test split untouched.
+
+Once the pinned dependencies, including MLflow 3.16.1, are installed, run:
+
+```bash
+PYTHONPATH=src python3 -m happiness_ml.training \
+  --input data/raw/world_happiness_report_2005_2021.csv \
+  --tracking-uri sqlite:///mlflow.db
+mlflow ui --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5000
+```
+
+Open `http://127.0.0.1:5000` to inspect the `world-happiness-regression` experiment and
+registered `world-happiness-life-ladder` model. The tracking URI can also be supplied through
+`MLFLOW_TRACKING_URI` for an external MLflow tracking server. Each run records parameters,
+training/validation MAE, validation RMSE, the dataset SHA-256, a model artifact with an input
+signature, data lineage and validation predictions. The selected candidate also saves the
+promotion decision as an artifact.
+
+The model registry alias `champion` is created on the first run. On later runs, the current
+champion and new candidate are evaluated against the same validation observations. The alias
+is updated only if the candidate improves validation MAE by more than 0.000001; otherwise it
+remains unchanged. This is a validation gate, not a guarantee of future production quality.
+
 `dvc.yaml` defines the reproducible `prepare` stage. Once the DVC CLI is available, initialize
 DVC and track the source CSV, run `dvc repro`, and configure a reachable DVC remote before
 removing the source CSV from Git. A DVC remote has not yet been configured; the source CSV is
@@ -55,6 +83,7 @@ typing and Docker image-build checks will be added with their corresponding comp
 
 ## Remaining phases
 
-MLflow experiment tracking and registry, model improvement gate, FastAPI `/train` and
-`/predict`, request/prediction artifacts, Docker Compose, CI, Evidently, Streamlit and optional
-Airflow are planned for subsequent implementation phases. They are not running yet.
+FastAPI `/train` and `/predict`, request/prediction artifacts, Docker Compose, CI lint/typing
+and image builds, Evidently, Streamlit and optional Airflow are planned for subsequent
+implementation phases. The MLflow integration is implemented but has not yet been tested
+against a running server in this environment.
