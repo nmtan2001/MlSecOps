@@ -147,7 +147,7 @@ def run_training(
 
     champion_mae: float | None = None
     if champion is not None:
-        previous_model = mlflow.sklearn.load_model(f"models:/{registry_name}@{CHAMPION_ALIAS}")
+        previous_model = mlflow.sklearn.load_model(f"models:/{registry_name}/{champion.version}")
         previous_prediction = previous_model.predict(validation_x)
         champion_mae = float(mean_absolute_error(validation_y, previous_prediction))
 
