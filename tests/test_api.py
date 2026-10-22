@@ -38,6 +38,7 @@ def fake_mlflow(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     state: dict[str, Any] = {
         "runs": [], "tags": [], "artifacts": [], "uri": None, "experiment": None,
         "version": "3", "alias_error": None, "model": FakeModel(), "start_error": None,
+        "loaded_model_uri": None,
         "error_artifact_error": False,
     }
     library = ModuleType("mlflow")
@@ -72,7 +73,7 @@ def fake_mlflow(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
     library.log_dict = log_dict
     library.sklearn = sklearn
-    sklearn.load_model = lambda uri: state["model"]
+    sklearn.load_model = lambda uri: state.update({"loaded_model_uri": uri}) or state["model"]
     exceptions.MlflowException = FakeMlflowError
     tracking.MlflowClient = FakeClient
     for module in (library, sklearn, exceptions, tracking):
@@ -166,8 +167,14 @@ def test_predict_endpoint_response() -> None:
     [
         {"country_name": "   ", "year": 2020},
         {"country_name": "X", "year": 2000},
+        {"country_name": "Finland", "year": 2022},
+        {**valid_request(), "social_support": None, "log_gdp_per_capita": None,
+         "positive_affect": None, "negative_affect": None},
         {**valid_request(), "unexpected": 1},
         {**valid_request(), "social_support": float("nan")},
+        {**valid_request(), "social_support": 1.5},
+        {**valid_request(), "positive_affect": -0.2},
+        {**valid_request(), "healthy_life_expectancy_at_birth": 200},
     ],
 )
 def test_prediction_validation(payload: dict[str, Any]) -> None:
@@ -239,6 +246,25 @@ def test_feature_mapping_preserves_missing_values() -> None:
     assert "Life Ladder" not in frame.columns
 
 
+def test_prediction_allows_partially_missing_data() -> None:
+    payload = valid_request()
+    payload.update({"year": 2022, "social_support": None, "generosity": None,
+                    "perceptions_of_corruption": None})
+    response = client_request(api.create_app(service=StubService()), "POST", "/predict", payload)
+    assert response.status_code == 200
+    request = api.PredictionRequest.model_validate(payload)
+    assert request.to_features().loc[0, "Year"] == 2022
+
+
+def test_real_prediction_response_warns_for_extrapolated_year(
+    fake_mlflow: dict[str, Any], settings: api.ApiSettings,
+) -> None:
+    request = api.PredictionRequest.model_validate({**valid_request(), "year": 2022})
+    result = api.MLOpsService(settings).predict("future-1", request)
+    assert result.warning is not None
+    assert "2021" in result.warning
+
+
 def test_service_prediction_logs_mlflow_artifacts_and_sqlite(
     fake_mlflow: dict[str, Any], settings: api.ApiSettings,
 ) -> None:
@@ -249,6 +275,7 @@ def test_service_prediction_logs_mlflow_artifacts_and_sqlite(
     assert response.prediction == 6.2
     assert fake_mlflow["uri"] == settings.tracking_uri
     assert fake_mlflow["model"].received is not None
+    assert fake_mlflow["loaded_model_uri"] == "models:/world-happiness-life-ladder/3"
     assert fake_mlflow["model"].received.loc[0, "Country name"] == "Example"
     paths = [path for path, _ in fake_mlflow["artifacts"]]
     assert f"api/requests/{request_id}.json" in paths
