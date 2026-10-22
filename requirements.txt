@@ -11,3 +11,4 @@ httpx==0.28.1
 flake8==7.4.1
 evidently==0.7.23
 streamlit==1.65.0
+dvc==3.67.1
