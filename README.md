@@ -121,17 +121,33 @@ features, predictions, model version and status in `data/api_events.sqlite`. The
 store is the durable input for the Evidently drift report. Configure
 `HAPPINESS_DATA_PATH` and `API_EVENT_DATABASE` to change their file locations.
 
-`dvc.yaml` defines the reproducible `prepare` stage. Once the DVC CLI is available, initialize
-DVC and track the source CSV, run `dvc repro`, and configure a reachable DVC remote before
-removing the source CSV from Git. A DVC remote has not yet been configured; the source CSV is
-currently kept in Git to make this initial phase reproducible.
+## Dataset versioning with DVC
+
+DVC 3.67.1 is pinned in the development dependencies. `dvc.yaml` defines the reproducible
+`prepare` stage and `dvc.lock` records the source, code and processed-data hashes. The three
+processed CSVs are stored in the DVC cache and local remote, rather than Git. The source CSV
+remains in Git so a fresh checkout and CI can regenerate the data without remote credentials.
+
+```bash
+uv run --locked dvc repro
+uv run --locked dvc push
+uv run --locked dvc status
+```
+
+The default `local` remote is `../world-happiness-dvc-store`, a sibling directory outside this
+repository. A push and restoration into an empty temporary cache have been verified for all
+three processed CSVs by comparing their SHA-256 hashes. This remote is local to this machine:
+a Git clone on another machine does not include it. Use `dvc repro` there, or configure a
+reachable shared remote before using `dvc pull`. Keep credentials in `.dvc/config.local` or
+environment variables. Do not commit them. Commit `dvc.lock` after intentional data changes.
 
 ## Quality checks
 
 `uv run --locked pytest -q` runs preprocessing, model selection, API, monitoring and event-store tests,
 with coverage measured over both `src/` and `tests/`. The configured minimum is 95%, including
-branch coverage. `uv run --locked flake8 src tests` checks PEP 8 with a 120-character line limit; `pyright src`
-uses the requested strict settings. GitHub Actions runs these checks and builds the Docker image.
+branch coverage. `uv run --locked flake8 src tests apps` checks PEP 8 with a 120-character line limit.
+`npx --yes pyright@1.1.414 src` uses the requested strict settings and the project's `.venv`.
+GitHub Actions also reproduces the DVC pipeline and tests the running Docker Compose stack.
 
 The Docker runtime dependency file is exported from `uv.lock`. After changing dependencies, run
 `uv lock` and regenerate it with `uv export --frozen --no-dev --no-emit-project --no-annotate --no-hashes --output-file requirements-runtime.txt`.
@@ -142,8 +158,8 @@ Enable the repository's local pre-commit test and coverage hook with:
 git config core.hooksPath .githooks
 ```
 
-The GitHub Actions workflow runs tests, coverage, lint, typing and a Docker image build on
-pushes and pull requests.
+The GitHub Actions workflow runs tests, coverage, lint, typing, DVC preprocessing, a Docker
+image build and an end-to-end Compose smoke test on pushes and pull requests.
 
 ## Docker Compose
 
@@ -160,15 +176,31 @@ API request events across restarts. Open MLflow at `http://127.0.0.1:5000`, Swag
 at `http://127.0.0.1:8501`. Send at least five successful `/predict` requests to the active
 Champion to populate the Evidently report. It compares validation-period features and Champion
 predictions with matching production requests and predictions; events from older model
-versions are excluded after promotion. `docker compose down` stops services without removing
+versions are excluded after promotion. The report runs inside an iframe so Evidently's
+JavaScript can render the interactive charts. `docker compose down` stops services without removing
 stored data; `docker compose down --volumes` removes it.
 
 The Docker image installs the fully pinned runtime dependencies from `requirements-runtime.txt` and runs as a
 non-root user. The training service exits after recording candidate metrics and registering
 or retaining the Champion. The API starts only after training succeeds.
 
-Airflow, a configured DVC remote, system screenshots and a full Docker end-to-end test remain
-planned.
+Verify the running stack with:
+
+```bash
+docker compose up -d --build --wait --wait-timeout 240
+bash scripts/smoke_compose.sh
+```
+
+The smoke test calls `/train` and verifies that an equal-quality candidate leaves the Champion
+unchanged. It sends five valid predictions, checks rejection of incomplete input, verifies the
+SQLite events and downloads both request and response artifacts from MLflow. It then runs
+the actual Streamlit app with AppTest, generates a real Evidently report and checks the report
+iframe and prediction table. AppTest checks server output; screenshots still require a browser.
+
+Remaining submission work: capture and commit the MLflow, REST API, Docker and Streamlit/Evidently
+screenshots; reach 50 substantive commits per person; and prepare the processed dataset and
+one-page identity/repository PDF in the Neptun-named submission ZIP. A shared DVC remote is
+still needed for remote data access. Airflow is an optional extra and is not implemented.
 
 ## AI assistance
 
