@@ -35,10 +35,13 @@ The test partition is reserved for final evaluation, not model promotion decisio
 ## Phase 2: Training and MLflow
 
 The scikit-learn pipelines fit numeric median imputation, scaling and country one-hot encoding
-on training observations only. Candidates are DummyRegressor, Ridge and RBF-kernel Support
-Vector Regression (SVR). Tree-based candidates are excluded because skops marks their raw tree
-state as unsafe to load by default. Candidate selection uses validation MAE (and validation
-RMSE to break ties), keeping the test split untouched.
+on training observations only. Candidates are DummyRegressor, Ridge, RBF-kernel SVR,
+SVR tuned with GridSearchCV, and RandomForestRegressor. SVR tuning searches C, epsilon and
+gamma using three expanding chronological folds drawn exclusively from 2005–2017. The full
+2018–2019 validation period selects the winner by MAE (RMSE breaks ties); the 2020–2021
+test period is held out for final evaluation. The locally trained Random Forest is serialized
+using an explicit, reviewed skops type allowlist containing sklearn.tree._tree.Tree; do not
+use these trust settings to load arbitrary third-party models.
 
 Once the pinned dependencies, including MLflow 3.16.1, are installed, run:
 
