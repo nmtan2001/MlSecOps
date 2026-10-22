@@ -81,6 +81,7 @@ def run_training(
         with mlflow.start_run(run_name=result.name) as run:
             mlflow.log_params({
                 "model": result.name,
+                **{f"model_{key}": value for key, value in result.parameters.items()},
                 "dataset_sha256": fingerprint,
                 "train_end_year": TRAIN_END_YEAR,
                 "validation_end_year": VALIDATION_END_YEAR,
@@ -94,6 +95,13 @@ def run_training(
                 "validation_rmse": result.validation_rmse,
                 "validation_train_mae_gap": result.validation_mae - result.train_mae,
             })
+            if result.cv_mae is not None:
+                mlflow.log_metric("temporal_cv_mae", result.cv_mae)
+                mlflow.log_dict({
+                    "scoring": "neg_mean_absolute_error",
+                    "splits": "expanding train years, held-out whole year",
+                    "trials": list(result.tuning_trials),
+                }, "evaluation/tuning.json")
             mlflow.log_dict({
                 "target": TARGET_COLUMN,
                 "features": list(FEATURE_COLUMNS),
