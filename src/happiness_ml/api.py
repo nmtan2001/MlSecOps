@@ -244,7 +244,8 @@ class MLOpsService:
                 if error.error_code == "RESOURCE_DOES_NOT_EXIST":
                     raise ModelUnavailableError("Champion model is not registered") from error
                 raise
-            model = mlflow.sklearn.load_model(f"models:/{self.settings.model_name}@{CHAMPION_ALIAS}")
+            # Pin inference to the resolved version if a retrain changes the alias.
+            model = mlflow.sklearn.load_model(f"models:/{self.settings.model_name}/{version.version}")
             predictions = np.asarray(model.predict(request.to_features()), dtype=float).reshape(-1)
             if predictions.size != 1 or not np.isfinite(predictions[0]):
                 raise ValueError("Champion model returned an invalid prediction")
