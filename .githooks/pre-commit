@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-python3 -m pytest -q
+if [[ -x .venv/bin/python3 ]]; then
+  .venv/bin/python3 -m pytest -q
+else
+  uv run --locked python3 -m pytest -q
+fi
