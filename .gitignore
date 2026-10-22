@@ -14,3 +14,4 @@ mlflow.db
 mlflow.db-*
 mlartifacts/
 mlruns/
+data/api_events.sqlite
