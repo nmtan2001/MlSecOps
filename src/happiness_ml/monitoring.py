@@ -44,7 +44,7 @@ def load_champion_model(tracking_uri: str, registry_name: str) -> tuple[str, Pre
     mlflow.set_tracking_uri(tracking_uri)
     client = MlflowClient(tracking_uri=tracking_uri)
     version = client.get_model_version_by_alias(registry_name, CHAMPION_ALIAS)
-    model = mlflow.sklearn.load_model(f"models:/{registry_name}@{CHAMPION_ALIAS}")
+    model = mlflow.sklearn.load_model(f"models:/{registry_name}/{version.version}")
     return str(version.version), model
 
 
