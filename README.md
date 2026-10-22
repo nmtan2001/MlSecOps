@@ -55,9 +55,29 @@ uv run --locked mlflow ui --backend-store-uri sqlite:///mlflow.db --host 127.0.0
 Open `http://127.0.0.1:5000` to inspect the `world-happiness-regression` experiment and
 registered `world-happiness-life-ladder` model. The tracking URI can also be supplied through
 `MLFLOW_TRACKING_URI` for an external MLflow tracking server. Each run records parameters,
-training/validation MAE, validation RMSE, the dataset SHA-256, a model artifact with an input
-signature, data lineage and validation predictions. The selected candidate also saves the
-promotion decision as an artifact.
+training/validation MAE and RMSE, their MAE gap, the dataset SHA-256, a model artifact with an
+input signature, data lineage and validation predictions. The tuned SVR run additionally logs
+the temporal cross-validation MAE and every search trial. A large gap between train and
+validation errors signals possible overfitting. The selected candidate saves the promotion
+decision as an artifact. After the selection decision, its run also logs the 2020–2021
+holdout MAE and RMSE for an independent check. Holdout metrics do not influence selection
+or registry promotion. Saved model artifacts include the installed, pinned ML dependencies
+to avoid environment inference failures in restricted runtimes.
+
+Results on the fixed dataset split (lower MAE/RMSE is better):
+
+| Candidate | Train MAE | Validation MAE | Validation RMSE |
+| --- | ---: | ---: | ---: |
+| Dummy baseline | 0.9288 | 0.9046 | 1.1136 |
+| Ridge | 0.3030 | 0.3761 | 0.4873 |
+| SVR, fixed parameters | 0.1017 | 0.2781 | 0.3692 |
+| SVR, tuned | 0.1344 | **0.2682** | **0.3696** |
+| Random Forest | 0.1447 | 0.3500 | 0.4772 |
+
+The tuned SVR uses `C=10`, `epsilon=0.1`, `gamma=0.05`, and RBF kernel. Its temporal CV
+MAE is 0.2848; the independent 2020–2021 holdout gives MAE 0.3123 and RMSE 0.4145.
+The difference between train and validation errors indicates some overfitting. Tree-based
+models did not improve validation MAE in these trials.
 
 The model registry alias `champion` is created on the first run. On later runs, the current
 champion and new candidate are evaluated against the same validation observations. The alias
