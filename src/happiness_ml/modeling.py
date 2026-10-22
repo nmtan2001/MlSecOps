@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyRegressor
+from sklearn.ensemble import RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error
@@ -48,6 +49,8 @@ def build_pipeline(name: ModelName) -> Pipeline:
         regressor = Ridge(alpha=10.0)
     elif name == "support_vector":
         regressor = SVR(C=10.0, epsilon=0.1, kernel="rbf")
+    elif name == "random_forest":
+        regressor = RandomForestRegressor(n_estimators=250, min_samples_leaf=3, random_state=42, n_jobs=2)
     else:
         raise ValueError(f"Unknown model: {name}")
     return Pipeline([("preprocess", preprocessor), ("model", regressor)])
