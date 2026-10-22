@@ -48,9 +48,9 @@ def main() -> None:
         st.error(f"Could not create Evidently report: {error}")
         return
 
-    st.html(report_html)
+    st.iframe(report_html, height=1000)
     st.subheader("Latest matching predictions")
-    st.dataframe(datasets.current.tail(20), use_container_width=True)
+    st.dataframe(datasets.current.tail(20), width="stretch")
 
 
 if __name__ == "__main__":
