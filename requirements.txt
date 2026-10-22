@@ -4,3 +4,4 @@ scikit-learn==1.7.2
 pytest==9.0.2
 pytest-cov==7.1.0
 coverage==7.13.5
+mlflow==3.16.1

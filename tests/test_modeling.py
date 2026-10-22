@@ -1,0 +1,87 @@
+"""Check regressors, preprocessing, and validation-only candidate selection."""
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from happiness_ml.data import FEATURE_COLUMNS, NUMERIC_FEATURES, DataSplits, load_dataset, split_by_year
+from happiness_ml.modeling import (
+    MODEL_NAMES, ModelResult, best_candidate, build_pipeline, features_and_target, train_candidates,
+)
+
+
+@pytest.fixture(scope="module")
+def real_splits() -> DataSplits:
+    root = Path(__file__).resolve().parents[1]
+    return split_by_year(load_dataset(root / "data/raw/world_happiness_report_2005_2021.csv"))
+
+
+def test_all_models_fit_and_predict(real_splits: DataSplits) -> None:
+    results = train_candidates(real_splits)
+    assert [result.name for result in results] == list(MODEL_NAMES)
+    for result in results:
+        assert np.isfinite([result.train_mae, result.validation_mae, result.validation_rmse]).all()
+        assert result.train_mae >= 0
+        assert result.validation_rmse >= 0
+        x, _ = features_and_target(real_splits.test)
+        prediction = result.pipeline.predict(x.head(3))
+        assert prediction.shape == (3,)
+        assert np.isfinite(prediction).all()
+
+
+def test_unknown_country_and_missing_values(real_splits: DataSplits) -> None:
+    result = train_candidates(real_splits, ["ridge"])[0]
+    x, _ = features_and_target(real_splits.validation)
+    unseen = x.iloc[[0]].copy()
+    unseen["Country name"] = "New Country"
+    unseen["Social support"] = np.nan
+    assert np.isfinite(result.pipeline.predict(unseen)).all()
+
+
+def test_learned_imputer_and_explicit_feature_selection(real_splits: DataSplits) -> None:
+    x, y = features_and_target(real_splits.train)
+    assert list(x.columns) == list(FEATURE_COLUMNS)
+    assert "Life Ladder" not in x.columns
+    assert y.name == "Life Ladder"
+    result = train_candidates(real_splits, ["ridge"])[0]
+    imputer = result.pipeline.named_steps["preprocess"].named_transformers_["numeric"].named_steps["imputer"]
+    assert imputer.statistics_.shape == (len(NUMERIC_FEATURES) + 1,)
+    assert np.isfinite(imputer.statistics_).all()
+
+
+def test_reproducible_random_forest(real_splits: DataSplits) -> None:
+    first = train_candidates(real_splits, ["random_forest"])[0]
+    second = train_candidates(real_splits, ["random_forest"])[0]
+    x, _ = features_and_target(real_splits.validation)
+    np.testing.assert_array_equal(first.pipeline.predict(x), second.pipeline.predict(x))
+
+
+def test_unknown_model_is_rejected() -> None:
+    with pytest.raises(ValueError, match="Unknown model"):
+        build_pipeline("unlisted")
+
+
+def test_no_candidates_rejected(real_splits: DataSplits) -> None:
+    with pytest.raises(ValueError, match="At least one"):
+        train_candidates(real_splits, [])
+    with pytest.raises(ValueError, match="without evaluation"):
+        best_candidate([])
+
+
+def test_selection_uses_validation_and_rmse_tiebreak() -> None:
+    model = build_pipeline("dummy")
+    results = [
+        ModelResult("dummy", model, 0.01, 0.3, 0.4),
+        ModelResult("ridge", model, 0.9, 0.2, 0.4),
+        ModelResult("random_forest", model, 0.7, 0.2, 0.3),
+    ]
+    assert best_candidate(results).name == "random_forest"
+
+
+def test_feature_data_preserves_input(real_splits: DataSplits) -> None:
+    frame = real_splits.train.copy()
+    original = frame.copy(deep=True)
+    features_and_target(frame)
+    pd.testing.assert_frame_equal(frame, original)
