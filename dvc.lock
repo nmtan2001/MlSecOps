@@ -1,0 +1,31 @@
+schema: '2.0'
+stages:
+  prepare:
+    cmd: PYTHONPATH=src python3 -m happiness_ml.data --input data/raw/world_happiness_report_2005_2021.csv --output-dir data/processed
+    deps:
+    - path: data/raw/world_happiness_report_2005_2021.csv
+      hash: md5
+      md5: 65dc4347c5f546aa3b482693c64a16ae
+      size: 273626
+      isexec: true
+    - path: src/happiness_ml/data.py
+      hash: md5
+      md5: d911d78cc00cbea95938503871fc2fa4
+      size: 4853
+      isexec: true
+    outs:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: f51a3d48fea5401210eda4dc617f0b45
+      size: 30657
+      isexec: true
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 4f7e1e5d3b4b62643f0b5a84fb7bba3d
+      size: 204100
+      isexec: true
+    - path: data/processed/validation.csv
+      hash: md5
+      md5: 3dd64f3a5f3f73ca2b4adc23638e3f52
+      size: 37237
+      isexec: true
