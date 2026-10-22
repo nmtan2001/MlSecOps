@@ -8,6 +8,7 @@ import json
 import math
 import os
 from dataclasses import dataclass
+from importlib.metadata import version as installed_version
 from pathlib import Path
 from typing import Sequence
 
@@ -23,6 +24,7 @@ from happiness_ml.modeling import best_candidate, features_and_target, train_can
 DEFAULT_EXPERIMENT = "world-happiness-regression"
 REGISTERED_MODEL = "world-happiness-life-ladder"
 CHAMPION_ALIAS = "champion"
+MODEL_DEPENDENCIES = ("mlflow", "numpy", "pandas", "scikit-learn", "skops")
 
 
 @dataclass(frozen=True)
@@ -127,7 +129,10 @@ def run_training(
                 name=f"model_{result.name}",
                 input_example=example,
                 signature=signature,
-                skops_trusted_types=["numpy.dtype"],
+                pip_requirements=[f"{package}=={installed_version(package)}" for package in MODEL_DEPENDENCIES],
+                # Tree states are generated locally from validated source data, not external model files.
+                skops_trusted_types=["numpy.dtype", "sklearn.tree._tree.Tree"] if result.name == "random_forest"
+                else ["numpy.dtype"],
             )
             model_uris[result.name] = logged.model_uri
             run_ids[result.name] = run.info.run_id
