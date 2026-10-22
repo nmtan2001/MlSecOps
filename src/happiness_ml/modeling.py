@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Sequence
 
 import numpy as np
@@ -37,8 +37,12 @@ class ModelResult:
     name: ModelName
     pipeline: Pipeline
     train_mae: float
+    train_rmse: float
     validation_mae: float
     validation_rmse: float
+    cv_mae: float | None = None
+    parameters: dict[str, float | str | int] = field(default_factory=dict)
+    tuning_trials: tuple[dict[str, float | str], ...] = ()
 
 
 def build_pipeline(name: ModelName) -> Pipeline:
@@ -135,8 +139,12 @@ def train_candidates(splits: DataSplits, names: Sequence[ModelName] = MODEL_NAME
             name=name,
             pipeline=pipeline,
             train_mae=float(mean_absolute_error(train_y, train_predictions)),
+            train_rmse=float(root_mean_squared_error(train_y, train_predictions)),
             validation_mae=float(mean_absolute_error(validation_y, predictions)),
             validation_rmse=float(root_mean_squared_error(validation_y, predictions)),
+            cv_mae=cv_mae,
+            parameters=_model_parameters(pipeline, name),
+            tuning_trials=trials,
         ))
     return results
 
