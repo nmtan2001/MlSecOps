@@ -44,6 +44,15 @@ with coverage measured over both `src/` and `tests/`. The configured minimum is 
 branch coverage. `pyproject.toml` also defines the requested Pyright strict settings. Flake8
 uses a 120-character line limit once the lint tool is installed.
 
+Enable the repository's local pre-commit test and coverage hook with:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+The GitHub Actions workflow runs the same tests on pushes and pull requests. Additional lint,
+typing and Docker image-build checks will be added with their corresponding components.
+
 ## Remaining phases
 
 MLflow experiment tracking and registry, model improvement gate, FastAPI `/train` and
