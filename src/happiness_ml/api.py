@@ -96,6 +96,7 @@ class PredictionResponse(BaseModel):
     prediction: float
     model_name: str
     model_version: str
+    warning: str | None = None
 
 
 class TrainingResponse(BaseModel):
@@ -252,6 +253,8 @@ class MLOpsService:
                 prediction=float(predictions[0]),
                 model_name=self.settings.model_name,
                 model_version=str(version.version),
+                warning=("The year is outside the 2005-2021 dataset; this prediction extrapolates "
+                         "beyond observed years.") if request.year > 2021 else None,
             )
             self._finish_event(
                 run_id, request_id, endpoint, requested_at, payload, response.model_dump(mode="json"),
