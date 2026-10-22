@@ -60,6 +60,40 @@ champion and new candidate are evaluated against the same validation observation
 is updated only if the candidate improves validation MAE by more than 0.000001; otherwise it
 remains unchanged. This is a validation gate, not a guarantee of future production quality.
 
+## REST API
+
+Start the API after MLflow is available and a Champion model has been registered:
+
+```bash
+PYTHONPATH=src \
+MLFLOW_TRACKING_URI=http://127.0.0.1:5000 \
+uvicorn happiness_ml.api:app --host 127.0.0.1 --port 8000
+```
+
+Swagger UI is served at `http://127.0.0.1:8000/docs`. `GET /health` reports API status.
+`POST /train` accepts `{}` or `{"dataset":"world_happiness_report_2005_2021"}` and returns
+candidate metrics and promotion status. `POST /predict` accepts `country_name`, `year`, and
+the nine socio-economic and wellbeing indicators in snake_case; indicator values may be null
+and are imputed by the fitted model pipeline. The response includes the request ID, predicted
+Life Ladder, model name and Champion version.
+
+For example:
+
+```bash
+curl -X POST http://127.0.0.1:8000/train \
+  -H 'Content-Type: application/json' \
+  -d '{}'
+
+curl -X POST http://127.0.0.1:8000/predict \
+  -H 'Content-Type: application/json' \
+  -d '{"country_name":"Hungary","year":2021,"log_gdp_per_capita":10.2,"social_support":0.8,"healthy_life_expectancy_at_birth":67.0,"freedom_to_make_life_choices":0.7,"generosity":0.0,"perceptions_of_corruption":0.8,"positive_affect":0.6,"negative_affect":0.3,"confidence_in_national_government":0.4}'
+```
+
+The API writes each request and response as separate MLflow artifacts and stores request
+features, predictions, model version and status in `data/api_events.sqlite`. The SQLite event
+store is the durable local input for the planned Evidently drift report. Configure
+`HAPPINESS_DATA_PATH` and `API_EVENT_DATABASE` to change their file locations.
+
 `dvc.yaml` defines the reproducible `prepare` stage. Once the DVC CLI is available, initialize
 DVC and track the source CSV, run `dvc repro`, and configure a reachable DVC remote before
 removing the source CSV from Git. A DVC remote has not yet been configured; the source CSV is
@@ -67,7 +101,7 @@ currently kept in Git to make this initial phase reproducible.
 
 ## Quality checks
 
-`pytest -q` runs preprocessing validation, chronological splitting, CLI and real-dataset tests,
+`pytest -q` runs preprocessing, model selection, API and event-store tests,
 with coverage measured over both `src/` and `tests/`. The configured minimum is 95%, including
 branch coverage. `pyproject.toml` also defines the requested Pyright strict settings. Flake8
 uses a 120-character line limit once the lint tool is installed.
@@ -79,11 +113,10 @@ git config core.hooksPath .githooks
 ```
 
 The GitHub Actions workflow runs the same tests on pushes and pull requests. Additional lint,
-typing and Docker image-build checks will be added with their corresponding components.
+typing and Docker image-build checks will be added with the infrastructure components.
 
 ## Remaining phases
 
-FastAPI `/train` and `/predict`, request/prediction artifacts, Docker Compose, CI lint/typing
-and image builds, Evidently, Streamlit and optional Airflow are planned for subsequent
-implementation phases. The MLflow integration is implemented but has not yet been tested
-against a running server in this environment.
+Docker Compose, CI lint/typing and image builds, Evidently, Streamlit and optional Airflow
+remain planned. MLflow integration and REST endpoint logic have unit tests, but have not yet
+been exercised against a running MLflow server in this environment.
