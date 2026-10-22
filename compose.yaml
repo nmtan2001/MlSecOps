@@ -1,0 +1,118 @@
+services:
+  mlflow:
+    build: .
+    image: world-happiness-mlops:local
+    command:
+      - mlflow
+      - server
+      - --backend-store-uri
+      - sqlite:////mlflow/mlflow.db
+      - --artifacts-destination
+      - /mlflow/artifacts
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow_data:/mlflow
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - from urllib.request import urlopen; urlopen('http://127.0.0.1:5000/health', timeout=3)
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  trainer:
+    build: .
+    image: world-happiness-mlops:local
+    command:
+      - python3
+      - -m
+      - happiness_ml.training
+      - --input
+      - /app/data/raw/world_happiness_report_2005_2021.csv
+      - --tracking-uri
+      - http://mlflow:5000
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build: .
+    image: world-happiness-mlops:local
+    command:
+      - uvicorn
+      - happiness_ml.api:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      HAPPINESS_DATA_PATH: /app/data/raw/world_happiness_report_2005_2021.csv
+      API_EVENT_DATABASE: /app/state/api_events.sqlite
+    ports:
+      - "8000:8000"
+    volumes:
+      - api_state:/app/state
+    depends_on:
+      trainer:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3)
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  dashboard:
+    build: .
+    image: world-happiness-mlops:local
+    command:
+      - python3
+      - -m
+      - streamlit
+      - run
+      - apps/drift_dashboard.py
+      - --server.address
+      - 0.0.0.0
+      - --server.port
+      - "8501"
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      HAPPINESS_DATA_PATH: /app/data/raw/world_happiness_report_2005_2021.csv
+      API_EVENT_DATABASE: /app/state/api_events.sqlite
+    ports:
+      - "8501:8501"
+    volumes:
+      - api_state:/app/state
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - from urllib.request import urlopen; urlopen('http://127.0.0.1:8501/_stcore/health', timeout=3)
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+volumes:
+  mlflow_data:
+  api_state:
