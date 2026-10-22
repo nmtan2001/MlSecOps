@@ -10,3 +10,7 @@ htmlcov/
 .env
 .DS_Store
 data/processed/
+mlflow.db
+mlflow.db-*
+mlartifacts/
+mlruns/
