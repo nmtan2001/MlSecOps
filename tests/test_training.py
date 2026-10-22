@@ -36,6 +36,7 @@ def fake_mlflow(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         "uri": None, "experiment": None, "runs": [], "models": [], "metrics": [],
         "parameters": [], "artifacts": [], "tags": [], "registered": [], "aliases": [],
         "champion": None, "champion_prediction": 5.5, "registry_error": None,
+        "loaded_model_uri": None,
     }
     library = ModuleType("mlflow")
     library.__path__ = []
@@ -75,11 +76,14 @@ def fake_mlflow(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     library.start_run = start_run
     library.log_params = lambda params: state["parameters"].append(params)
     library.log_metrics = lambda metrics: state["metrics"].append(metrics)
+    library.log_metric = lambda key, value: state["metrics"].append({key: value})
     library.log_dict = lambda data, path: state["artifacts"].append((path, data))
     library.set_tag = lambda key, value: state["tags"].append((key, value))
     library.register_model = register_model
     sklearn.log_model = log_model
-    sklearn.load_model = lambda uri: ConstantModel(state["champion_prediction"])
+    sklearn.load_model = lambda uri: state.update({"loaded_model_uri": uri}) or ConstantModel(
+        state["champion_prediction"]
+    )
     models.infer_signature = lambda x, y: "signature"
     tracking.MlflowClient = FakeClient
     exceptions.MlflowException = FakeMlflowError
@@ -99,8 +103,8 @@ def mocked_training(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setattr(training, "load_dataset", lambda path: pd.DataFrame(rows))
     fake_model = ConstantModel(5.5)
     monkeypatch.setattr(training, "train_candidates", lambda splits: [
-        ModelResult("dummy", fake_model, 0.1, 0.5, 0.6),
-        ModelResult("ridge", fake_model, 0.1, 0.2, 0.3),
+        ModelResult("dummy", fake_model, 0.1, 0.15, 0.5, 0.6),
+        ModelResult("ridge", fake_model, 0.1, 0.15, 0.2, 0.3),
     ])
     path = tmp_path / "source.csv"
     path.write_text("dataset content", encoding="utf-8")
@@ -118,7 +122,12 @@ def test_first_training_registers_champion(fake_mlflow: dict[str, Any], mocked_t
     assert fake_mlflow["experiment"] == "test"
     assert len(fake_mlflow["models"]) == 2
     assert all(model["skops_trusted_types"] == ["numpy.dtype"] for model in fake_mlflow["models"])
-    assert len(fake_mlflow["metrics"]) == 2
+    assert all(any(requirement.startswith("skops==") for requirement in model["pip_requirements"])
+               for model in fake_mlflow["models"])
+    assert len(fake_mlflow["metrics"]) == 3
+    assert fake_mlflow["metrics"][0]["train_rmse"] == 0.15
+    assert fake_mlflow["metrics"][0]["validation_train_mae_gap"] == pytest.approx(0.4)
+    assert fake_mlflow["metrics"][2] == {"holdout_mae": 0.0, "holdout_rmse": 0.0}
     assert len(fake_mlflow["parameters"]) == 2
     assert len(fake_mlflow["registered"]) == 1
     assert fake_mlflow["aliases"] == [(training.REGISTERED_MODEL, "champion", "7")]
@@ -126,9 +135,31 @@ def test_first_training_registers_champion(fake_mlflow: dict[str, Any], mocked_t
     files = [path for path, _ in fake_mlflow["artifacts"]]
     assert files.count("data/lineage.json") == 2
     assert files.count("evaluation/validation_predictions.json") == 2
+    assert "evaluation/holdout_summary.json" in files
     assert "decisions/promotion.json" in files
     assert fake_mlflow["models"][0]["input_example"].shape[0] == 1
     assert fake_mlflow["models"][0]["input_example"]["Year"].dtype == np.dtype("float64")
+
+
+def test_tuned_model_logs_search_artifacts_and_tree_allowlist(
+    fake_mlflow: dict[str, Any], mocked_training: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model = ConstantModel(5.5)
+    monkeypatch.setattr(training, "train_candidates", lambda splits: [
+        ModelResult("support_vector_tuned", model, 0.1, 0.15, 0.2, 0.3, 0.25,
+                    {"C": 10.0, "gamma": 0.05}, ({"C": "10.0", "cv_mae": 0.25},)),
+        ModelResult("random_forest", model, 0.1, 0.15, 0.4, 0.5),
+    ])
+    training.run_training(mocked_training, "sqlite:///test.db")
+    assert fake_mlflow["models"][1]["skops_trusted_types"] == [
+        "numpy.dtype", "sklearn.tree._tree.Tree",
+    ]
+    assert fake_mlflow["parameters"][0]["model_C"] == 10.0
+    assert ("evaluation/tuning.json", {
+        "scoring": "neg_mean_absolute_error",
+        "splits": "expanding train years, held-out whole year",
+        "trials": [{"C": "10.0", "cv_mae": 0.25}],
+    }) in fake_mlflow["artifacts"]
 
 
 def test_existing_better_champion_is_preserved(fake_mlflow: dict[str, Any], mocked_training: Path) -> None:
@@ -138,6 +169,7 @@ def test_existing_better_champion_is_preserved(fake_mlflow: dict[str, Any], mock
     assert result.model_version is None
     assert result.previous_champion_mae == 0.0
     assert fake_mlflow["registered"] == []
+    assert fake_mlflow["loaded_model_uri"] == f"models:/{training.REGISTERED_MODEL}/2"
     assert fake_mlflow["aliases"] == []
     assert fake_mlflow["tags"] == [("promoted", "false")]
 
