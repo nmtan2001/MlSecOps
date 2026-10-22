@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Sequence
 
 import numpy as np
-from sklearn.metrics import mean_absolute_error
+from sklearn.metrics import mean_absolute_error, root_mean_squared_error
 
 from happiness_ml.data import (
     FEATURE_COLUMNS, TARGET_COLUMN, TRAIN_END_YEAR, VALIDATION_END_YEAR, YEAR_COLUMN, load_dataset, split_by_year,
@@ -67,6 +67,10 @@ def run_training(
     winner = best_candidate(candidates)
     train_x, _ = features_and_target(splits.train)
     validation_x, validation_y = features_and_target(splits.validation)
+    holdout_x, holdout_y = features_and_target(splits.test)
+    holdout_predictions = np.asarray(winner.pipeline.predict(holdout_x), dtype=float)
+    holdout_mae = float(mean_absolute_error(holdout_y, holdout_predictions))
+    holdout_rmse = float(root_mean_squared_error(holdout_y, holdout_predictions))
 
     mlflow.set_tracking_uri(tracking_uri)
     mlflow.set_experiment(experiment)
@@ -141,6 +145,15 @@ def run_training(
 
     run_id = run_ids[winner.name]
     with mlflow.start_run(run_id=run_id):
+        mlflow.log_metrics({
+            "holdout_mae": holdout_mae,
+            "holdout_rmse": holdout_rmse,
+        })
+        mlflow.log_dict({
+            "holdout_years": [VALIDATION_END_YEAR + 1, int(splits.test[YEAR_COLUMN].max())],
+            "rows": len(splits.test),
+            "used_for_model_selection": False,
+        }, "evaluation/holdout_summary.json")
         mlflow.log_dict({
             "candidate": winner.name,
             "candidate_validation_mae": winner.validation_mae,
