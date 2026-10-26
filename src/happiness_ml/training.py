@@ -8,11 +8,13 @@ import json
 import math
 import os
 from dataclasses import dataclass
+from importlib.metadata import version as installed_version
 from pathlib import Path
-from typing import Sequence
+from typing import Sequence, cast
 
 import numpy as np
-from sklearn.metrics import mean_absolute_error
+from sklearn.metrics import mean_absolute_error, root_mean_squared_error
+from sklearn.pipeline import Pipeline
 
 from happiness_ml.data import (
     FEATURE_COLUMNS, TARGET_COLUMN, TRAIN_END_YEAR, VALIDATION_END_YEAR, YEAR_COLUMN, load_dataset, split_by_year,
@@ -23,6 +25,7 @@ from happiness_ml.modeling import best_candidate, features_and_target, train_can
 DEFAULT_EXPERIMENT = "world-happiness-regression"
 REGISTERED_MODEL = "world-happiness-life-ladder"
 CHAMPION_ALIAS = "champion"
+MODEL_DEPENDENCIES = ("mlflow", "numpy", "pandas", "scikit-learn", "skops")
 
 
 @dataclass(frozen=True)
@@ -56,7 +59,7 @@ def run_training(
 ) -> TrainingSummary:
     """Log every candidate and register a winner only after validation checks."""
     import mlflow
-    import mlflow.sklearn
+    import mlflow.sklearn as mlflow_sklearn
     from mlflow.exceptions import MlflowException
     from mlflow.models import infer_signature
     from mlflow.tracking import MlflowClient
@@ -67,6 +70,10 @@ def run_training(
     winner = best_candidate(candidates)
     train_x, _ = features_and_target(splits.train)
     validation_x, validation_y = features_and_target(splits.validation)
+    holdout_x, holdout_y = features_and_target(splits.test)
+    holdout_predictions = np.asarray(winner.pipeline.predict(holdout_x), dtype=float)
+    holdout_mae = float(mean_absolute_error(holdout_y, holdout_predictions))
+    holdout_rmse = float(root_mean_squared_error(holdout_y, holdout_predictions))
 
     mlflow.set_tracking_uri(tracking_uri)
     mlflow.set_experiment(experiment)
@@ -77,6 +84,7 @@ def run_training(
         with mlflow.start_run(run_name=result.name) as run:
             mlflow.log_params({
                 "model": result.name,
+                **{f"model_{key}": value for key, value in result.parameters.items()},
                 "dataset_sha256": fingerprint,
                 "train_end_year": TRAIN_END_YEAR,
                 "validation_end_year": VALIDATION_END_YEAR,
@@ -85,9 +93,18 @@ def run_training(
             })
             mlflow.log_metrics({
                 "train_mae": result.train_mae,
+                "train_rmse": result.train_rmse,
                 "validation_mae": result.validation_mae,
                 "validation_rmse": result.validation_rmse,
+                "validation_train_mae_gap": result.validation_mae - result.train_mae,
             })
+            if result.cv_mae is not None:
+                mlflow.log_metric("temporal_cv_mae", result.cv_mae)
+                mlflow.log_dict({
+                    "scoring": "neg_mean_absolute_error",
+                    "splits": "expanding train years, held-out whole year",
+                    "trials": list(result.tuning_trials),
+                }, "evaluation/tuning.json")
             mlflow.log_dict({
                 "target": TARGET_COLUMN,
                 "features": list(FEATURE_COLUMNS),
@@ -104,13 +121,19 @@ def run_training(
                     )
                 ],
             }, "evaluation/validation_predictions.json")
-            example = train_x.head(5)
+            example = train_x.head(5).copy()
+            integer_columns = example.select_dtypes(include=["integer"]).columns
+            example = example.astype({column: "float64" for column in integer_columns})
             signature = infer_signature(example, result.pipeline.predict(example))
-            logged = mlflow.sklearn.log_model(
+            logged = mlflow_sklearn.log_model(
                 sk_model=result.pipeline,
                 name=f"model_{result.name}",
                 input_example=example,
                 signature=signature,
+                pip_requirements=[f"{package}=={installed_version(package)}" for package in MODEL_DEPENDENCIES],
+                # Tree states are generated locally from validated source data, not external model files.
+                skops_trusted_types=["numpy.dtype", "sklearn.tree._tree.Tree"] if result.name == "random_forest"
+                else ["numpy.dtype"],
             )
             model_uris[result.name] = logged.model_uri
             run_ids[result.name] = run.info.run_id
@@ -125,7 +148,7 @@ def run_training(
 
     champion_mae: float | None = None
     if champion is not None:
-        previous_model = mlflow.sklearn.load_model(f"models:/{registry_name}@{CHAMPION_ALIAS}")
+        previous_model = cast(Pipeline, mlflow_sklearn.load_model(f"models:/{registry_name}/{champion.version}"))
         previous_prediction = previous_model.predict(validation_x)
         champion_mae = float(mean_absolute_error(validation_y, previous_prediction))
 
@@ -138,6 +161,15 @@ def run_training(
 
     run_id = run_ids[winner.name]
     with mlflow.start_run(run_id=run_id):
+        mlflow.log_metrics({
+            "holdout_mae": holdout_mae,
+            "holdout_rmse": holdout_rmse,
+        })
+        mlflow.log_dict({
+            "holdout_years": [VALIDATION_END_YEAR + 1, int(splits.test[YEAR_COLUMN].max())],
+            "rows": len(splits.test),
+            "used_for_model_selection": False,
+        }, "evaluation/holdout_summary.json")
         mlflow.log_dict({
             "candidate": winner.name,
             "candidate_validation_mae": winner.validation_mae,
