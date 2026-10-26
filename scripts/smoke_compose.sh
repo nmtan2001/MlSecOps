@@ -108,3 +108,14 @@ assert "<script" in iframes[0].proto.srcdoc, "Interactive report scripts are mis
 assert len(app.dataframe) == 1, "Latest prediction table is missing"
 print("Streamlit produced the interactive Evidently report and predictions table")
 PY
+
+docker compose exec -T airflow python3 - <<'PY'
+from airflow.models import DagBag
+
+dag_bag = DagBag(dag_folder="/opt/airflow/dags", include_examples=False)
+assert not dag_bag.import_errors, dag_bag.import_errors
+dag = dag_bag.get_dag("world_happiness_guarded_retraining")
+assert dag is not None, "Scheduled retraining DAG is missing"
+assert [task.task_id for task in dag.tasks] == ["train_via_api"]
+print("Airflow parsed the scheduled retraining DAG successfully")
+PY

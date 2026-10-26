@@ -115,6 +115,37 @@ services:
       retries: 5
       start_period: 15s
 
+  airflow:
+    image: apache/airflow:2.10.5-python3.11
+    command: standalone
+    environment:
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__WEBSERVER__WEB_SERVER_HOST: 0.0.0.0
+      HAPPINESS_API_URL: http://api:8000
+      PYTHONPATH: /opt/airflow/project_src
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - airflow_data:/opt/airflow
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - ./src:/opt/airflow/project_src:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/health', timeout=5)
+      interval: 15s
+      timeout: 8s
+      retries: 30
+      start_period: 90s
+
 volumes:
   mlflow_data:
   api_state:
+  airflow_data:

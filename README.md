@@ -137,15 +137,16 @@ uv run --locked dvc status
 The default `local` remote is `../world-happiness-dvc-store`, a sibling directory outside this
 repository. A push and restoration into an empty temporary cache have been verified for all
 three processed CSVs by comparing their SHA-256 hashes. This remote is local to this machine:
-a Git clone on another machine does not include it. Use `dvc repro` there, or configure a
-reachable shared remote before using `dvc pull`. Keep credentials in `.dvc/config.local` or
-environment variables. Do not commit them. Commit `dvc.lock` after intentional data changes.
+a Git clone on another machine does not include it. GitHub Actions runs `dvc repro` and publishes
+the processed CSVs as a downloadable workflow artifact for 30 days. This shares the generated
+data without cloud credentials, but it is not a DVC remote and does not support `dvc pull` on
+another machine. Commit `dvc.lock` after intentional data changes.
 
 ## Quality checks
 
 `uv run --locked pytest -q` runs preprocessing, model selection, API, monitoring and event-store tests,
 with coverage measured over both `src/` and `tests/`. The configured minimum is 95%, including
-branch coverage. `uv run --locked flake8 src tests apps` checks PEP 8 with a 120-character line limit.
+branch coverage. `uv run --locked flake8 src tests apps airflow` checks PEP 8 with a 120-character line limit.
 `npx --yes pyright@1.1.414 src` uses the requested strict settings and the project's `.venv`.
 GitHub Actions also reproduces the DVC pipeline and tests the running Docker Compose stack.
 
@@ -197,10 +198,27 @@ SQLite events and downloads both request and response artifacts from MLflow. It 
 the actual Streamlit app with AppTest, generates a real Evidently report and checks the report
 iframe and prediction table. AppTest checks server output; screenshots still require a browser.
 
-Remaining submission work: capture and commit the MLflow, REST API, Docker and Streamlit/Evidently
-screenshots; reach 50 substantive commits per person; and prepare the processed dataset and
-one-page identity/repository PDF in the Neptun-named submission ZIP. A shared DVC remote is
-still needed for remote data access. Airflow is an optional extra and is not implemented.
+The feature branch contains 51 Git commits. Merge it into `main` through a pull request after
+the GitHub Actions checks pass, preserving the branch history. Remaining submission work:
+capture and commit the MLflow, REST API, Docker, Streamlit/Evidently and Airflow
+screenshots; verify the GitHub Actions run; and prepare the processed dataset and one-page
+identity/repository PDF in the Neptun-named submission ZIP. A shared DVC remote requires
+external storage and credentials. GitHub Actions is configured to publish the three processed
+CSVs as a downloadable run artifact for 30 days after a successful workflow run; a hosted run
+has not been verified yet. This allows data sharing without a cloud DVC remote but does not
+support `dvc pull`. See [SUBMISSION_REPORT.md](SUBMISSION_REPORT.md) for screenshots.
+
+## Airflow scheduled retraining
+
+Docker Compose starts an Airflow 2.10.5 standalone service at `http://localhost:8081`
+(local host only). The `world_happiness_guarded_retraining` DAG runs every Monday at
+03:00 UTC, or can be triggered manually from the Airflow dashboard. Its task invokes
+the existing `POST /train` API, reusing MLflow promotion checks. The DAG lives in
+`airflow/dags/`, and its task logic in `src/happiness_ml/airflow_jobs.py`.
+Airflow starts after the REST API is healthy. Standalone SQLite mode is intended for
+course demonstrations, not a high-availability deployment. The first run creates an
+admin account with a generated password; retrieve it from the Airflow container logs
+or the password file announced during initialization. Do not commit credentials.
 
 ## AI assistance
 

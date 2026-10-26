@@ -28,8 +28,15 @@ jobs:
         run: uv run --locked pytest -q
       - name: Reproduce the DVC data pipeline
         run: uv run --locked dvc repro
+      - name: Publish preprocessed dataset as CI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-happiness-processed-data
+          path: data/processed/*.csv
+          if-no-files-found: error
+          retention-days: 30
       - name: Check PEP 8
-        run: uv run --locked flake8 src tests apps
+        run: uv run --locked flake8 src tests apps airflow
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -38,7 +45,7 @@ jobs:
 
   docker-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -49,7 +56,7 @@ jobs:
           load: true
           tags: world-happiness-mlops:local
       - name: Start the Compose stack
-        run: docker compose up -d --no-build --wait --wait-timeout 240
+        run: docker compose up -d --no-build --wait --wait-timeout 360
       - name: Verify training, inference, artifacts and dashboard
         run: bash scripts/smoke_compose.sh
       - name: Show service logs
