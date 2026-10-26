@@ -198,15 +198,14 @@ SQLite events and downloads both request and response artifacts from MLflow. It 
 the actual Streamlit app with AppTest, generates a real Evidently report and checks the report
 iframe and prediction table. AppTest checks server output; screenshots still require a browser.
 
-The feature branch contains 51 Git commits. Merge it into `main` through a pull request after
-the GitHub Actions checks pass, preserving the branch history. Remaining submission work:
-capture and commit the MLflow, REST API, Docker, Streamlit/Evidently and Airflow
-screenshots; verify the GitHub Actions run; and prepare the processed dataset and one-page
-identity/repository PDF in the Neptun-named submission ZIP. A shared DVC remote requires
-external storage and credentials. GitHub Actions is configured to publish the three processed
-CSVs as a downloadable run artifact for 30 days after a successful workflow run; a hosted run
-has not been verified yet. This allows data sharing without a cloud DVC remote but does not
-support `dvc pull`. See [SUBMISSION_REPORT.md](SUBMISSION_REPORT.md) for screenshots.
+Its pull request is ready to merge with a merge commit, preserving the branch history. Remaining
+submission work: capture and commit the MLflow,
+REST API, Docker, Streamlit/Evidently and Airflow screenshots; and prepare the processed dataset
+and one-page identity/repository PDF in the Neptun-named submission ZIP. The hosted GitHub Actions
+run for commit `573d049` passed the Python quality checks and Docker Compose end-to-end smoke test
+on 2026-10-26. It publishes the three processed CSVs as a downloadable run artifact for 30 days.
+A shared DVC remote still requires external storage; the CI artifact does not support `dvc pull`.
+See [SUBMISSION_REPORT.md](SUBMISSION_REPORT.md) for screenshots.
 
 ## Airflow scheduled retraining
 

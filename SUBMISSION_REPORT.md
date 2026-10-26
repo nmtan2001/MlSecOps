@@ -33,8 +33,8 @@ than validation. The last verified MLflow Champion was **version 2**.
 Current code checks: **81 tests passed**, **99.58% coverage** (source and tests),
 **Flake8 passed**, **Pyright strict: 0 errors**, Docker Compose and end-to-end smoke tests
 passed (including `/train`, `/predict`, model promotion guard, logged artifacts, and an
-Evidently report). The feature branch contains **51 commits**. GitHub Actions runs on feature
-branch pushes and pull requests; check the latest result in the repository's Actions tab.
+Evidently report). The feature branch contains **52 commits**. Its GitHub Actions PR workflow
+passed on 2026-10-26.
 
 ## Screenshot evidence — TO BE CAPTURED AND ADDED BY STUDENT
 
@@ -50,7 +50,7 @@ The paths below are the intended locations; **the files do not exist yet**.
 | Airflow | `15-airflow.png` | Dashboard at <http://localhost:8081>, with a successful `world_happiness_guarded_retraining` run. |
 
 Optional additional evidence: `06-api-validation.png` (HTTP 422), `10-ci-pipeline.png`
-(successful remote workflow, if verified), `11-tests-coverage.png`, `12-pyright.png`,
+(successful hosted GitHub Actions run), `11-tests-coverage.png`, `12-pyright.png`,
 `13-git-commits.png` and `14-dvc.png`.
 
 **[AIRFLOW SCREENSHOT REQUIRED — STUDENT TO ADD]** `screenshots/15-airflow.png`:
@@ -60,12 +60,11 @@ successful scheduled task run.
 ## Incomplete technical work and important remarks
 
 - **Shared DVC remote — not configured.** The verified DVC remote is local
-  (`../world-happiness-dvc-store`); another machine cannot pull from it. The CI workflow is
-  configured to upload processed-data artifacts after a successful run; until a hosted run
-  succeeds, `dvc repro` recreates those outputs from the tracked source CSV.
-- **GitHub Actions:** The workflow is configured for tests, coverage, lint, typing, DVC
-  preprocessing, Docker build and end-to-end checks. Check the latest hosted run in the
-  repository's Actions tab before submission.
+  (`../world-happiness-dvc-store`); another machine cannot pull from it. GitHub Actions uploads
+  the processed CSVs as a 30-day artifact, but it does not support `dvc pull`.
+- **GitHub Actions:** The PR workflow for commit `573d049` passed tests, coverage, Flake8,
+  Pyright, DVC preprocessing, Docker build and the Compose end-to-end smoke test on 2026-10-26.
+  It uploaded the processed CSVs as a 30-day workflow artifact.
 - **Airflow:** Implemented as a weekly scheduled DAG that calls the guarded `/train` API.
   Compose startup and a successful scheduled run have been verified locally. Airflow uses
   standalone SQLite mode for the course demo, not a highly available deployment.
