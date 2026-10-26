@@ -145,9 +145,10 @@ uv run --locked dvc remote modify --local shared profile hocdaihoc
 
 Replace `hocdaihoc` with your AWS profile name. The previous `local` remote remains available at
 `../world-happiness-dvc-store` via `dvc push -r local`. S3 storage and request charges apply.
-GitHub Actions reproduces the pipeline and publishes processed CSVs as a 30-day workflow artifact;
-it does not push to S3 because the AWS Organizations policy currently blocks the required S3 and
-GitHub OIDC permissions. Commit `dvc.lock` after intentional data changes.
+GitHub Actions reproduces the pipeline and publishes processed CSVs as a 30-day workflow artifact.
+It does not push to S3 yet: the current AWS Organizations policy denies inspection/creation of the
+GitHub OIDC provider needed for short-lived CI credentials. Local DVC push/pull uses the AWS CLI
+profile above. Commit `dvc.lock` after intentional data changes.
 
 ## Quality checks
 

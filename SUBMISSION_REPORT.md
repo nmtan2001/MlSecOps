@@ -33,7 +33,7 @@ than validation. The last verified MLflow Champion was **version 2**.
 Current code checks: **81 tests passed**, **99.58% coverage** (source and tests),
 **Flake8 passed**, **Pyright strict: 0 errors**, Docker Compose and end-to-end smoke tests
 passed (including `/train`, `/predict`, model promotion guard, logged artifacts, and an
-Evidently report). The feature branch contains **53 commits**. Its GitHub Actions PR workflow
+Evidently report). The feature branch contains **at least 50 commits**. Its GitHub Actions PR workflow
 passed on 2026-10-26.
 
 ## Screenshot evidence — TO BE CAPTURED AND ADDED BY STUDENT
@@ -61,8 +61,8 @@ successful scheduled task run.
 
 - **DVC shared remote:** `s3://mlsecops-deploy-bucket-2026/dvc/mlsecops-i0rbwb` in `eu-north-1`.
   The initial upload of the three processed CSVs succeeded using the local AWS profile. GitHub
-  Actions still uses its 30-day artifact; an AWS Organizations SCP blocks the S3/OIDC permissions
-  required for Actions to synchronize directly with S3.
+  Actions still uses its 30-day artifact; an AWS Organizations SCP denies inspection/creation of
+  the GitHub OIDC provider needed for Actions to synchronize directly with S3.
 - **GitHub Actions:** The PR workflow for commit `8994879` passed tests, coverage, Flake8,
   Pyright, DVC preprocessing, Docker build and the Compose end-to-end smoke test on 2026-10-26.
   It uploaded the processed CSVs as a 30-day workflow artifact.
