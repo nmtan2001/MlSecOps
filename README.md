@@ -123,24 +123,31 @@ store is the durable input for the Evidently drift report. Configure
 
 ## Dataset versioning with DVC
 
-DVC 3.67.1 is pinned in the development dependencies. `dvc.yaml` defines the reproducible
-`prepare` stage and `dvc.lock` records the source, code and processed-data hashes. The three
-processed CSVs are stored in the DVC cache and local remote, rather than Git. The source CSV
-remains in Git so a fresh checkout and CI can regenerate the data without remote credentials.
+DVC 3.67.1 with its S3 extra is pinned in the development dependencies. `dvc.yaml` defines the
+reproducible `prepare` stage and `dvc.lock` records the source, code and processed-data hashes.
+The three processed CSVs are stored in the DVC cache and shared S3 remote, rather than Git. The
+source CSV remains in Git so CI can regenerate the data without AWS credentials.
 
 ```bash
 uv run --locked dvc repro
 uv run --locked dvc push
+uv run --locked dvc pull
 uv run --locked dvc status
 ```
 
-The default `local` remote is `../world-happiness-dvc-store`, a sibling directory outside this
-repository. A push and restoration into an empty temporary cache have been verified for all
-three processed CSVs by comparing their SHA-256 hashes. This remote is local to this machine:
-a Git clone on another machine does not include it. GitHub Actions runs `dvc repro` and publishes
-the processed CSVs as a downloadable workflow artifact for 30 days. This shares the generated
-data without cloud credentials, but it is not a DVC remote and does not support `dvc pull` on
-another machine. Commit `dvc.lock` after intentional data changes.
+The default `shared` remote uses `s3://mlsecops-deploy-bucket-2026/dvc/mlsecops-i0rbwb` in
+`eu-north-1`. The initial push of all three processed CSVs has succeeded. Set the local AWS
+profile in the ignored `.dvc/config.local` file on each machine:
+
+```bash
+uv run --locked dvc remote modify --local shared profile hocdaihoc
+```
+
+Replace `hocdaihoc` with your AWS profile name. The previous `local` remote remains available at
+`../world-happiness-dvc-store` via `dvc push -r local`. S3 storage and request charges apply.
+GitHub Actions reproduces the pipeline and publishes processed CSVs as a 30-day workflow artifact;
+it does not push to S3 because the AWS Organizations policy currently blocks the required S3 and
+GitHub OIDC permissions. Commit `dvc.lock` after intentional data changes.
 
 ## Quality checks
 

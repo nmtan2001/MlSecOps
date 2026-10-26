@@ -33,7 +33,7 @@ than validation. The last verified MLflow Champion was **version 2**.
 Current code checks: **81 tests passed**, **99.58% coverage** (source and tests),
 **Flake8 passed**, **Pyright strict: 0 errors**, Docker Compose and end-to-end smoke tests
 passed (including `/train`, `/predict`, model promotion guard, logged artifacts, and an
-Evidently report). The feature branch contains **52 commits**. Its GitHub Actions PR workflow
+Evidently report). The feature branch contains **53 commits**. Its GitHub Actions PR workflow
 passed on 2026-10-26.
 
 ## Screenshot evidence — TO BE CAPTURED AND ADDED BY STUDENT
@@ -59,10 +59,11 @@ successful scheduled task run.
 
 ## Incomplete technical work and important remarks
 
-- **Shared DVC remote — not configured.** The verified DVC remote is local
-  (`../world-happiness-dvc-store`); another machine cannot pull from it. GitHub Actions uploads
-  the processed CSVs as a 30-day artifact, but it does not support `dvc pull`.
-- **GitHub Actions:** The PR workflow for commit `573d049` passed tests, coverage, Flake8,
+- **DVC shared remote:** `s3://mlsecops-deploy-bucket-2026/dvc/mlsecops-i0rbwb` in `eu-north-1`.
+  The initial upload of the three processed CSVs succeeded using the local AWS profile. GitHub
+  Actions still uses its 30-day artifact; an AWS Organizations SCP blocks the S3/OIDC permissions
+  required for Actions to synchronize directly with S3.
+- **GitHub Actions:** The PR workflow for commit `8994879` passed tests, coverage, Flake8,
   Pyright, DVC preprocessing, Docker build and the Compose end-to-end smoke test on 2026-10-26.
   It uploaded the processed CSVs as a 30-day workflow artifact.
 - **Airflow:** Implemented as a weekly scheduled DAG that calls the guarded `/train` API.

@@ -1,5 +1,8 @@
 [core]
     analytics = false
-    remote = local
+    remote = shared
 ['remote "local"']
     url = ../../world-happiness-dvc-store
+['remote "shared"']
+    url = s3://mlsecops-deploy-bucket-2026/dvc/mlsecops-i0rbwb
+    region = eu-north-1
