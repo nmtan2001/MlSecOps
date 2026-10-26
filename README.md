@@ -206,14 +206,18 @@ SQLite events and downloads both request and response artifacts from MLflow. It 
 the actual Streamlit app with AppTest, generates a real Evidently report and checks the report
 iframe and prediction table. AppTest checks server output; screenshots still require a browser.
 
-Its pull request is ready to merge with a merge commit, preserving the branch history. Remaining
-submission work: capture and commit the MLflow,
-REST API, Docker, Streamlit/Evidently and Airflow screenshots; and prepare the processed dataset
-and one-page identity/repository PDF in the Neptun-named submission ZIP. The hosted GitHub Actions
-run for commit `573d049` passed the Python quality checks and Docker Compose end-to-end smoke test
-on 2026-10-26. It publishes the three processed CSVs as a downloadable run artifact for 30 days.
-A shared DVC remote still requires external storage; the CI artifact does not support `dvc pull`.
-See [SUBMISSION_REPORT.md](SUBMISSION_REPORT.md) for screenshots.
+Screenshots of MLflow, the API, Compose, Streamlit/Evidently, Airflow, GitHub checks, tests,
+Pyright, Git history, and local DVC status are committed under `screenshots/`. The latest
+GitHub screenshot shows all four checks passing: test and Docker-build jobs each ran for both
+the push and pull-request events. The “4 hours ago” label on the pull request is its age; the
+captured jobs completed in 1–6 minutes. Compose was stopped after screenshots were captured.
+
+Before Moodle submission, export [SUBMISSION_REPORT.md](SUBMISSION_REPORT.md) as a one-page PDF
+and package it with the three processed CSVs in the Neptun-named ZIP. If the instructor cannot
+access GitHub, include a separate full-project ZIP with `.git/`. GitHub Actions keeps processed
+CSV artifacts for 30 days. An AWS Organizations SCP blocks configuring the GitHub OIDC provider
+for direct CI access to the shared DVC S3 remote; the local DVC status screenshot does not check
+S3. See the report for evidence and submission notes.
 
 ## Airflow scheduled retraining
 
