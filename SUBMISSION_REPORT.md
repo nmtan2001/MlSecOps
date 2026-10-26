@@ -15,7 +15,7 @@ FastAPI provides `POST /train` and `POST /predict`; both log MLflow artifacts, a
 
 The latest local checks passed: **81 tests**, **99.58% coverage**, Flake8, and Pyright strict (**0 errors**). Compose end-to-end checks exercised both endpoints, validation, MLflow artifacts, and the Evidently report. The GitHub screenshot shows **4/4 checks passed** (push and pull-request test and Docker-build jobs). The branch had at least **50 non-merge commits** when captured.
 
-Screenshots `01`–`05`, `07`–`09`, and `15` show MLflow, successful API calls, Compose, Streamlit/Evidently, and Airflow. Optional evidence: API validation (`06`), GitHub checks (`10`), test coverage (`11`), Pyright (`12`), Git history (`13`), and local DVC status (`14`). The Compose services were stopped after capture; the persistent local volumes were retained. Screenshot `07` is a browser-rendered capture of actual Compose CLI output because this environment has no desktop terminal display.
+Screenshots `01`–`05`, `07`–`09`, and `15` show MLflow, successful API calls, Compose, Streamlit/Evidently, and Airflow. Optional evidence: API validation (`06`), GitHub checks (`10`, `16`), test coverage (`11`), Pyright (`12`), Git history (`13`), and local DVC status (`14`). The Compose services were stopped after capture; the persistent local volumes were retained. CLI evidence (`07`, `11`–`14`) is rendered from actual command output because this environment has no desktop terminal display.
 
 ## Notes for submission
 
