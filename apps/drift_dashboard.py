@@ -1,4 +1,4 @@
-"""Streamlit presentation for the Evidently prediction-drift report."""
+"""Display the Evidently drift report in Streamlit."""
 
 from __future__ import annotations
 
