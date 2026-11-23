@@ -20,7 +20,7 @@ CHAMPION_ALIAS = "champion"
 
 
 class Predictor(Protocol):
-    """The prediction interface needed to produce a historical baseline."""
+    """Model interface for scoring the validation data."""
 
     def predict(self, features: pd.DataFrame) -> Any:
         """Return model outputs for the supplied feature rows."""
@@ -54,7 +54,7 @@ def prepare_drift_datasets(
     model_version: str,
     model: Predictor,
 ) -> DriftDatasets:
-    """Build comparable validation and API datasets for the active model version."""
+    """Build drift inputs using one model version for both sets of predictions."""
     splits = split_by_year(load_dataset(data_path))
     reference_features = splits.validation.loc[:, FEATURE_COLUMNS].reset_index(drop=True)
     reference_predictions = np.asarray(model.predict(reference_features), dtype=float).reshape(-1)
@@ -113,7 +113,7 @@ def _current_rows(events: Sequence[dict[str, Any]], model_version: str) -> list[
 
 
 def create_drift_report_html(reference: pd.DataFrame, current: pd.DataFrame) -> str:
-    """Render an Evidently data-drift report for a sufficiently large current sample."""
+    """Render an Evidently report from matching columns and at least five API predictions."""
     if len(current) < MINIMUM_CURRENT_ROWS:
         raise ValueError(f"At least {MINIMUM_CURRENT_ROWS} completed Champion predictions are required")
     if list(reference.columns) != list(current.columns):

@@ -1,4 +1,4 @@
-"""Track candidate models and protect the registered champion from regression."""
+"""Log candidates to MLflow and compare them with the registered champion."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def data_fingerprint(path: Path) -> str:
 
 
 def should_promote(candidate_mae: float, champion_mae: float | None, tolerance: float = 1e-6) -> bool:
-    """Promote only if MAE strictly improves on the same validation observations."""
+    """Accept the first model or require a drop in validation MAE larger than the tolerance."""
     if tolerance < 0:
         raise ValueError("Promotion tolerance must not be negative")
     if not math.isfinite(candidate_mae) or (champion_mae is not None and not math.isfinite(champion_mae)):
@@ -57,7 +57,7 @@ def run_training(
     experiment: str = DEFAULT_EXPERIMENT,
     registry_name: str = REGISTERED_MODEL,
 ) -> TrainingSummary:
-    """Log every candidate and register a winner only after validation checks."""
+    """Log all candidates and register the winner if it qualifies for promotion."""
     import mlflow
     import mlflow.sklearn as mlflow_sklearn
     from mlflow.exceptions import MlflowException
@@ -131,7 +131,7 @@ def run_training(
                 input_example=example,
                 signature=signature,
                 pip_requirements=[f"{package}=={installed_version(package)}" for package in MODEL_DEPENDENCIES],
-                # Tree states are generated locally from validated source data, not external model files.
+                # Trust the tree type because this run trained the model locally.
                 skops_trusted_types=["numpy.dtype", "sklearn.tree._tree.Tree"] if result.name == "random_forest"
                 else ["numpy.dtype"],
             )

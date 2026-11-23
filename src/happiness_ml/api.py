@@ -28,7 +28,7 @@ CHAMPION_ALIAS = "champion"
 
 
 class ApiSettings(BaseModel):
-    """Environment-backed runtime settings."""
+    """API settings with environment variable defaults."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -44,7 +44,7 @@ class ApiSettings(BaseModel):
 
 
 class TrainingRequest(BaseModel):
-    """Select the bundled dataset for a controlled retraining request."""
+    """Retrain on the bundled World Happiness dataset."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -111,7 +111,7 @@ class TrainingResponse(BaseModel):
 
 
 class MLOpsService:
-    """Coordinate model operations, MLflow artifacts and durable API events."""
+    """Run training and prediction and log API events to MLflow and SQLite."""
 
     def __init__(self, settings: ApiSettings) -> None:
         self.settings = settings
@@ -245,7 +245,7 @@ class MLOpsService:
                 if error.error_code == "RESOURCE_DOES_NOT_EXIST":
                     raise ModelUnavailableError("Champion model is not registered") from error
                 raise
-            # Pin inference to the resolved version if a retrain changes the alias.
+            # Load by version so retraining cannot switch the model mid-request.
             model = cast(Pipeline, mlflow_sklearn.load_model(f"models:/{self.settings.model_name}/{version.version}"))
             predictions = np.asarray(model.predict(request.to_features()), dtype=float).reshape(-1)
             if predictions.size != 1 or not np.isfinite(predictions[0]):
@@ -273,7 +273,7 @@ class ModelUnavailableError(RuntimeError):
 
 
 def create_app(settings: ApiSettings | None = None, service: MLOpsService | None = None) -> FastAPI:
-    """Build the HTTP application with injectable settings and model operations."""
+    """Create the API with optional settings and service overrides."""
     configured = settings or ApiSettings()
     operations = service or MLOpsService(configured)
     application = FastAPI(title="World Happiness API", version="0.1.0")
@@ -282,12 +282,12 @@ def create_app(settings: ApiSettings | None = None, service: MLOpsService | None
     async def validation_error_handler(_request: Any, error: RequestValidationError) -> JSONResponse:
         details = []
         for item in error.errors():
-            cleaned = dict(item)
-            cleaned.pop("ctx", None)
-            value = cleaned.get("input")
+            detail = dict(item)
+            detail.pop("ctx", None)
+            value = detail.get("input")
             if isinstance(value, float) and not math.isfinite(value):
-                cleaned["input"] = "non-finite number"
-            details.append(cleaned)
+                detail["input"] = "non-finite number"
+            details.append(detail)
         return JSONResponse(status_code=422, content={"detail": details})
 
     @application.get("/health")

@@ -1,4 +1,4 @@
-"""Persist API inputs and predictions for later drift analysis."""
+"""Store API events in SQLite for drift reports."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ def save_event(
     response: dict[str, Any] | None = None,
     model_version: str | None = None,
 ) -> None:
-    """Insert or update one endpoint event without losing its original request."""
+    """Save an event and preserve its original request on later updates."""
     database_path.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(database_path) as connection:
         connection.execute(
@@ -54,7 +54,7 @@ def save_event(
 
 
 def load_events(database_path: Path) -> list[dict[str, Any]]:
-    """Return persisted events in request order for drift-report inputs."""
+    """Return events ordered by request time and request ID."""
     if not database_path.exists():
         return []
     with sqlite3.connect(database_path) as connection:

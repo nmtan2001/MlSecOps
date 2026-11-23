@@ -1,4 +1,4 @@
-"""Call the existing training API from an Airflow scheduled task."""
+"""Call the training API from Airflow."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from urllib.request import Request, urlopen
 
 
 def trigger_training(api_base_url: str | None = None) -> dict[str, Any]:
-    """Run training through the API so registry promotion guards remain in effect."""
+    """Use the training API so scheduled runs apply the same promotion rule."""
     base_url = api_base_url or os.environ.get("HAPPINESS_API_URL", "http://api:8000")
     request = Request(
         f"{base_url.rstrip('/')}/train",

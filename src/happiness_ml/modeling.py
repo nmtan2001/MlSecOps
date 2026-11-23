@@ -1,4 +1,4 @@
-"""Leakage-safe regression pipelines and candidate evaluation."""
+"""Fit regression models on training data and score them on validation data."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ class ModelResult:
 
 
 def build_pipeline(name: ModelName) -> Pipeline:
-    """Keep every learned transform inside the fitted estimator."""
+    """Build a pipeline that learns preprocessing during training."""
     numeric = Pipeline([
         ("imputer", SimpleImputer(strategy="median")),
         ("scaler", StandardScaler()),
@@ -70,12 +70,12 @@ def build_pipeline(name: ModelName) -> Pipeline:
 
 
 def features_and_target(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
-    """Select explicit columns to exclude the label from feature fitting."""
+    """Keep the Life Ladder target out of the model inputs."""
     return data.loc[:, FEATURE_COLUMNS], cast(pd.Series, data[TARGET_COLUMN])
 
 
 def forward_year_splits(training: pd.DataFrame) -> list[tuple[NDArray[np.intp], NDArray[np.intp]]]:
-    """Use expanding training windows and complete later years for CV."""
+    """Validate on whole years and train on the years before each one."""
     years = sorted(int(year) for year in training[YEAR_COLUMN].unique())
     if len(years) < 6:
         raise ValueError("At least six distinct training years are needed for temporal CV")
@@ -137,14 +137,14 @@ def train_candidates(splits: DataSplits, names: Sequence[ModelName] = MODEL_NAME
             pipeline = build_pipeline(name)
             pipeline.fit(train_x, train_y)
         train_predictions = np.asarray(pipeline.predict(train_x), dtype=float)
-        predictions = np.asarray(pipeline.predict(validation_x), dtype=float)
+        validation_predictions = np.asarray(pipeline.predict(validation_x), dtype=float)
         results.append(ModelResult(
             name=name,
             pipeline=pipeline,
             train_mae=float(mean_absolute_error(train_y, train_predictions)),
             train_rmse=float(root_mean_squared_error(train_y, train_predictions)),
-            validation_mae=float(mean_absolute_error(validation_y, predictions)),
-            validation_rmse=float(root_mean_squared_error(validation_y, predictions)),
+            validation_mae=float(mean_absolute_error(validation_y, validation_predictions)),
+            validation_rmse=float(root_mean_squared_error(validation_y, validation_predictions)),
             cv_mae=cv_mae,
             parameters=_model_parameters(pipeline, name),
             tuning_trials=trials,
