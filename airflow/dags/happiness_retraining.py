@@ -1,4 +1,4 @@
-"""Schedule guarded model retraining via the REST API."""
+"""Schedule weekly retraining through the API."""
 
 from datetime import datetime, timezone
 
